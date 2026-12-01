@@ -27,6 +27,10 @@ def get_average_salary(salaries):
 
     return average
 
+def group_by_summary(df, group_column, target_column):
+    result = df.groupby(group_column)[target_column].mean()
+    return result
+
 
 def get_missing_values(df):
     missing_counts = df.isnull().sum()
@@ -41,6 +45,10 @@ def get_column_info(df):
 
 def get_numeric_summary(df):
     return df.describe()
+def filter_data(df, column, value):
+    filtered_df = df[df[column] == value]
+    return filtered_df
+
 
 
 def analyze_employees():
@@ -58,17 +66,29 @@ def analyze_employees():
     return result
 
 
+
 if __name__ == "__main__":
     data = load_csv()
 
+    print("===== 员工原始数据 =====")
+    print(data)
 
+    print("\n===== 学生数据 =====")
+    students = load_csv("data/students.csv")
+    print(students)
+
+    print("\n===== 北京员工筛选结果 =====")
+    beijing_employees = filter_data(data, "city", "北京")
+    print(beijing_employees)
+
+    print("\n===== 各城市平均工资 =====")
+    city_salary = group_by_summary(data, "city", "salary")
+    print(city_salary)
 
     print("\n===== 数值统计摘要 =====")
     summary = get_numeric_summary(data)
     print(summary)
 
-    print("\n===== 数值统计摘要 =====")
-    print(data.describe())
     print("\n===== 数据列信息 =====")
     row_count, column_count, column_types = get_column_info(data)
     print("总行数：", row_count)
@@ -79,13 +99,11 @@ if __name__ == "__main__":
     print("\n===== 数据结构信息 =====")
     data.info()
 
-    print("===== 员工原始数据 =====")
-    print(data)
     print("\n===== 缺失值统计结果 =====")
     print(get_missing_values(data))
+
     print("\n===== 员工数据分析结果 =====")
     result = analyze_employees()
 
     for key, value in result.items():
         print(f"{key}：{value}")
-# DataPilot: first Git practice
