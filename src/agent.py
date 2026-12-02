@@ -1,8 +1,10 @@
+import json
 from src.tools import (
     load_csv,
     filter_data,
     get_missing_values,
     get_average_salary,
+    
 )
 
 TOOLS = {
@@ -106,25 +108,89 @@ def run_tool(tool_name, *args):
         print(f"工具参数错误：{e}")
         return None
 
+
 def handle_tool_call(tool_call, df):
     try:
-        tool_name = tool_call["name"]
-        arguments = tool_call["arguments"]
+        # 1. 获取模型返回的工具名称、参数和调用 ID
+        tool_name = tool_call.function.name
+        arguments = json.loads(tool_call.function.arguments)
+        tool_call_id = tool_call.id
 
+        # 2. 检查是否已经加载 CSV
+        if tool_name != "load_csv" and df is None:
+            print("请先加载 CSV 数据，再执行数据分析。")
+            return None, df
+
+        # 3. 根据工具名称执行对应的 Python 函数
         if tool_name == "get_missing_values":
-            return run_tool(tool_name, df)
+            result = run_tool(tool_name, df)
 
-        if tool_name == "filter_data":
-            return run_tool(
+        elif tool_name == "filter_data":
+            result = run_tool(
                 tool_name,
                 df,
                 arguments["column"],
                 arguments["value"]
             )
 
-        print(f"不支持的工具：{tool_name}")
-        return None
+        elif tool_name == "get_average_salary":
+            result = run_tool(tool_name, df["salary"])
+
+        elif tool_name == "load_csv":
+            result = run_tool(
+                tool_name,
+                arguments.get("file_path")
+            )
+            df = result
+
+        else:
+            print(f"不支持的工具：{tool_name}")
+            return None, df
+
+        # 4. 检查工具是否执行成功
+        if result is None:
+            return None, df
+
+        # 5. 构造工具执行结果消息
+        tool_message = {
+            "role": "tool",
+            "tool_call_id": tool_call_id,
+            "content": str(result)
+        }
+
+        # 6. 返回工具消息和最新的 DataFrame
+        return tool_message, df
 
     except KeyError as e:
         print(f"工具参数缺失：{e}")
-        return None
+        return None, df
+
+def run_agent(user_message):
+    # 1. 创建对话记录
+    messages = [
+        {"role": "user", "content": user_message}
+    ]
+
+    # 2. 初始化 DataFrame
+    df = None
+    max_iterations = 10
+
+    for _ in range(max_iterations):
+        from src.llm import chat
+
+        message = chat(messages)
+
+        if message is None:
+            return "模型调用失败，请检查 API 配置或网络。"
+
+        if not message.tool_calls:
+            return message.content
+        messages.append(message.model_dump(exclude_none=True))
+        for tool_call in message.tool_calls:
+            tool_message, df = handle_tool_call(tool_call, df)
+
+            if tool_message is None:
+                return "工具执行失败，请检查工具参数或数据。"
+
+            messages.append(tool_message)
+    return "Agent 已达到最大执行轮数，请重新尝试。"
