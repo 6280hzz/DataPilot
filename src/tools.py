@@ -5,7 +5,7 @@ import pandas as pd
 
 
 def load_csv(file_path=None):
-    """读取 CSV 文件并返回 DataFrame。"""
+    """读取 CSV 文件并返回 DataFrame."""
 
     if file_path is None:
         file_path = (
@@ -14,8 +14,12 @@ def load_csv(file_path=None):
             / "sample.csv"
         )
 
-    df = pd.read_csv(file_path)
-    return df
+    try:
+        df = pd.read_csv(file_path)
+        return df
+    except FileNotFoundError:
+        print(f"文件不存在：{file_path}")
+        return None
 
 
 def get_average_salary(salaries):
@@ -45,7 +49,12 @@ def get_column_info(df):
 
 def get_numeric_summary(df):
     return df.describe()
+
 def filter_data(df, column, value):
+    if column not in df.columns:
+        print(f"列不存在：{column}")
+        return None
+
     filtered_df = df[df[column] == value]
     return filtered_df
 
@@ -56,6 +65,9 @@ def analyze_employees():
 
     df = load_csv()
 
+    if df is None:
+        return None
+   
     result = {
         "员工总人数": len(df),
         "平均年龄": round(df["age"].mean(), 2),
