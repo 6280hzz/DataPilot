@@ -22,12 +22,10 @@ def load_csv(file_path=None):
         return None
 
 
-def get_average_salary(salaries):
-    """计算平均工资。"""
+def get_average(df, column):
+    """计算指定数值列的平均值。"""
 
-    total = sum(salaries)
-    number = len(salaries)
-    average = total / number
+    average = df[column].mean()
 
     return average
 
@@ -71,7 +69,7 @@ def analyze_employees():
     result = {
         "员工总人数": len(df),
         "平均年龄": round(df["age"].mean(), 2),
-        "平均工资": round(get_average_salary(df["salary"]), 2),
+        "平均工资": round(get_average(df, "salary"), 2),
         "各城市员工人数": df["city"].value_counts().to_dict(),
     }
 
