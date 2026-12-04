@@ -2,7 +2,7 @@
 
 **DataPilot — 基于大语言模型的智能数据分析 Agent**
 
-DataPilot 是一个基于 Python、Pandas 和大语言模型构建的智能数据分析 Agent。用户可以通过自然语言提出数据分析需求，Agent 根据任务自动选择并调用相应的数据分析工具，完成 CSV 数据读取、数据结构分析、缺失值统计、数值计算等任务，并生成自然语言分析结果。
+DataPilot 是一个基于 Python、Pandas 和大语言模型构建的智能数据分析 Agent。用户可以通过自然语言提出数据分析需求，Agent 根据任务自动选择并调用相应的数据分析工具，完成 CSV 数据读取、数据结构分析、缺失值统计、数值计算和条件筛选等任务，并生成自然语言分析结果。
 
 ## 核心功能
 
@@ -10,9 +10,10 @@ DataPilot 是一个基于 Python、Pandas 和大语言模型构建的智能数�
 - **数据结构分析**：自动获取数据行数、列数和字段类型。
 - **缺失值分析**：统计各列缺失值数量。
 - **数值统计**：分析数值列的基本统计指标。
-- **数据筛选**：根据指定字段和值筛选数据。
+- **多条件数据筛选**：支持等于（`==`）、大于（`>`）、小于（`<`）、大于等于（`>=`）和小于等于（`<=`）五种比较运算符，兼容数值比较和字符串精确匹配。
 - **指定列计算**：根据自然语言要求计算指定数值列的平均值。
 - **智能工具调用**：通过大语言模型 Function Calling 选择并执行 Python 工具。
+- **通用工具参数组装**：根据工具参数配置自动组装执行参数，减少重复的工具调用代码。
 - **Agent Loop**：支持模型与工具之间的多轮交互，完成分析任务。
 - **连续对话记忆**：保存当前会话的对话历史，使 Agent 能够理解用户的后续追问。
 - **数据状态保存**：在当前 Python 进程中保存已加载的 DataFrame，避免连续对话时重复读取 CSV。
@@ -26,6 +27,7 @@ DataPilot 是一个基于 Python、Pandas 和大语言模型构建的智能数�
 - OpenAI Python SDK
 - DeepSeek API
 - Function Calling
+- Agent Loop
 - Conversation Memory
 - Git / GitHub
 
@@ -39,7 +41,7 @@ DataPilot/
 │   ├── __init__.py
 │   ├── agent.py             # Agent 核心逻辑、工具调用与会话记忆
 │   ├── llm.py               # DeepSeek 大模型接口
-│   └── tools.py              # Pandas 数据分析工具
+│   └── tools.py             # Pandas 数据分析工具
 ├── tests/                   # 测试代码
 ├── .env.example             # 环境变量配置示例
 ├── .gitignore               # Git 忽略配置
@@ -131,7 +133,13 @@ reset_conversation()
 - DeepSeek API 接入
 - Agent Loop 多轮工具调用
 - 通用 CSV 数据分析能力
+- 通用工具参数组装与执行
+- 五种比较运算符的数据筛选
 - Conversation Memory 基础实现
 - 会话重置功能
 
-后续将继续完善数据可视化、自动分析报告、Memory、RAG、MCP、Evaluation 和 Streamlit Web 应用等功能。
+后续将继续完善数据可视化、自动分析报告、持久化 Memory、RAG、MCP、Evaluation 和 Streamlit Web 应用等功能。
+
+## 项目说明
+
+本项目是一个持续迭代开发中的 AI Agent 实践项目，主要用于学习和实践大语言模型 Function Calling、Agent Loop、数据分析工具集成及上下文管理等技术。

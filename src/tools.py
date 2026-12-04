@@ -48,12 +48,32 @@ def get_column_info(df):
 def get_numeric_summary(df):
     return df.describe()
 
-def filter_data(df, column, value):
+def filter_data(df, column, operator, value):
     if column not in df.columns:
         print(f"列不存在：{column}")
         return None
 
-    filtered_df = df[df[column] == value]
+    operations = {
+        "==": lambda series, target: series == target,
+        ">": lambda series, target: series > target,
+        "<": lambda series, target: series < target,
+        ">=": lambda series, target: series >= target,
+        "<=": lambda series, target: series <= target,
+    }
+
+    if operator not in operations:
+        print(f"不支持的运算符：{operator}")
+        return None
+
+    try:
+        target = pd.to_numeric(value)
+        series = pd.to_numeric(df[column])
+    except (ValueError, TypeError):
+        target = value
+        series = df[column]
+
+    filtered_df = df[operations[operator](series, target)]
+
     return filtered_df
 
 

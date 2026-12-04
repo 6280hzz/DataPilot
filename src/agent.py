@@ -66,40 +66,65 @@ TOOL_DESCRIPTIONS = {
 
 TOOL_PARAMETERS = {
     "get_missing_values": ["df"],
-    "filter_data": ["df", "column", "value"],
+    "filter_data": ["df", "column", "operator", "value"],
     "load_csv": ["file_path"],
     "get_average": ["df", "column"],
     "get_column_info": ["df"],
     "get_numeric_summary": ["df"],
 }
 
+# ==============================
+#
+# ==============================
+def get_tool_arguments(tool_name, arguments, df):
+    """根据工具名称自动组装工具所需的参数。"""
+    parameter_names = TOOL_PARAMETERS.get(tool_name)
 
+    if parameter_names is None:
+        raise ValueError(f"没有找到工具 {tool_name} 的参数配置")
+
+    tool_args = []
+
+    for name in parameter_names:
+        if name == "df":
+            tool_args.append(df)
+        elif name == "file_path" and tool_name == "load_csv":
+            tool_args.append(arguments.get(name))
+        else:
+            tool_args.append(arguments[name])
+
+    return tool_args
 # ==============================
 # 5. Function Calling Schema
 # ==============================
 
 FUNCTION_SCHEMAS = [
     {
-        "type": "function",
-        "function": {
-            "name": "filter_data",
-            "description": "根据指定列和值筛选数据",
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "column": {
-                        "type": "string",
-                        "description": "需要筛选的列名"
-                    },
-                    "value": {
-                        "type": "string",
-                        "description": "需要匹配的值"
-                    }
+    "type": "function",
+    "function": {
+        "name": "filter_data",
+        "description": "根据指定列、比较运算符和值筛选数据",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "column": {
+                    "type": "string",
+                    "description": "需要筛选的列名"
                 },
-                "required": ["column", "value"]
-            }
+                "operator": {
+                    "type": "string",
+                    "enum": ["==", ">", "<", ">=", "<="],
+                    "description": "比较运算符，支持等于、大于、小于、大于等于、小于等于"
+                },
+                "value": {
+                    "type": "string",
+                    "description": "需要匹配的值"
+                }
+            },
+            "required": ["column", "operator", "value"]
         }
-    },
+    }
+},
     {
         "type": "function",
         "function": {
@@ -215,41 +240,16 @@ def handle_tool_call(tool_call, df):
             print("请先加载 CSV 数据，再执行数据分析。")
             return None, df
 
-        # 3. 根据工具名称执行对应的 Python 函数
-        if tool_name == "get_missing_values":
-            result = run_tool(tool_name, df)
-
-        elif tool_name == "get_column_info":
-            result = run_tool(tool_name, df)
-
-        elif tool_name == "get_numeric_summary":
-            result = run_tool(tool_name, df)
-
-        elif tool_name == "filter_data":
-            result = run_tool(
-                tool_name,
-                df,
-                arguments["column"],
-                arguments["value"]
-            )
-
-        elif tool_name == "get_average":
-            result = run_tool(
-                tool_name,
-                df,
-                arguments["column"]
-            )
-
-        elif tool_name == "load_csv":
-            result = run_tool(
-                tool_name,
-                arguments.get("file_path")
-            )
-            df = result
-
-        else:
+        # 3. 自动组装参数并执行工具
+        if tool_name not in TOOLS:
             print(f"不支持的工具：{tool_name}")
             return None, df
+
+        tool_args = get_tool_arguments(tool_name, arguments, df)
+        result = run_tool(tool_name, *tool_args)
+
+        if tool_name == "load_csv":
+            df = result
 
         # 4. 检查工具是否执行成功
         if result is None:
