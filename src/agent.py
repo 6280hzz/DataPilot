@@ -30,8 +30,343 @@ SYSTEM_PROMPT = """
 7. 如果任务需要调用工具，必须调用正确的工具并检查执行结果。
 """
 
+
+PLANNING_SYSTEM_PROMPT = """
+你是一个专业的数据分析任务规划器。
+
+你的职责是分析用户的任务，并将复杂任务拆解为有顺序的执行步骤。
+
+可用工具及其参数：
+
+1. load_csv
+   参数:file_path
+
+2. filter_data
+   参数:df, column, operator, value
+
+3. get_missing_values
+   参数:df
+
+4. get_average
+   参数:df, column
+
+5. get_column_info
+   参数:df
+
+6. get_numeric_summary
+   参数:df
+
+参数规则：
+1. 必须严格使用上面列出的参数名称。
+2. 不允许将 file_path 改成 path。
+3. 不允许将 df 改成 data。
+4. 不允许将多个参数合并成 condition。
+5. df 参数必须引用之前 load_csv 步骤的结果。
+6. 如果参数需要使用前面步骤的计算结果，
+   使用 {"from_step": 步骤编号} 引用。
+
+规划规则：
+1. 根据用户需求拆解任务。
+2. 明确每一步需要使用的工具。
+3. 按照任务依赖关系安排执行顺序。
+4. 不要使用不存在的工具。
+5. 如果后续步骤依赖前面步骤的结果，必须明确说明依赖关系。
+6. 只生成计划，不执行工具。
+7. 每个步骤必须包含 arguments 字段，用于提供工具调用参数。
+8. 如果某个参数需要使用前面步骤的执行结果，必须使用
+   {"from_step": 步骤编号} 的格式引用。
+
+请严格使用 JSON 格式返回：
+
+{
+    "goal": "用户任务目标",
+    "steps": [
+        {
+            "step": 1,
+            "tool": "工具名称",
+            "description": "执行步骤",
+            "arguments": {},
+            "depends_on": []
+        }
+    ]
+}
+"""
+
+
 # 保存当前会话加载的数据
 current_df = None
+
+
+def validate_plan(plan):
+    """检查任务计划是否合法。"""
+
+    # 1. 检查计划基本结构
+    if not isinstance(plan, dict):
+        return False, "计划必须是字典格式。"
+
+    if not isinstance(plan.get("goal"), str) or not plan["goal"].strip():
+        return False, "计划缺少有效的 goal。"
+
+    steps = plan.get("steps")
+
+    if not isinstance(steps, list) or not steps:
+        return False, "计划缺少有效的 steps。"
+
+    # 2. 检查步骤编号和工具名称
+    step_numbers = set()
+
+    for step in steps:
+        if not isinstance(step, dict):
+            return False, "步骤必须是字典格式。"
+
+        step_number = step.get("step")
+        tool_name = step.get("tool")
+        dependencies = step.get("depends_on")
+        arguments = step.get("arguments")
+
+        if not isinstance(arguments, dict):
+            return False, f"步骤 {step_number} 的 arguments 必须是字典。"
+
+        if not isinstance(step_number, int) or isinstance(step_number, bool):
+            return False, "步骤编号必须是整数。"
+
+        if step_number <= 0:
+            return False, "步骤编号必须是大于 0 的正整数。"
+
+        if step_number in step_numbers:
+            return False, f"步骤编号重复：{step_number}"
+
+        if tool_name not in TOOLS:
+            return False, f"不存在的工具：{tool_name}"
+
+        if not isinstance(dependencies, list):
+            return False, f"步骤 {step_number} 的 depends_on 必须是列表。"
+
+        if not all(
+            isinstance(dependency, int) and not isinstance(dependency, bool)
+            for dependency in dependencies
+        ):
+            return False, f"步骤 {step_number} 的依赖编号必须是整数。"
+
+        if len(dependencies) != len(set(dependencies)):
+            return False, f"步骤 {step_number} 存在重复依赖。"
+
+        step_numbers.add(step_number)
+            # 检查步骤是否按照编号递增排列
+    for previous_step, current_step in zip(steps, steps[1:]):
+        if current_step["step"] <= previous_step["step"]:
+            return False, "步骤必须按照编号递增排列。"
+
+    # 3. 检查步骤依赖关系
+    for step in steps:
+        step_number = step["step"]
+
+        for dependency in step["depends_on"]:
+            if dependency not in step_numbers:
+                return False, (
+                    f"步骤 {step_number} 依赖了不存在的步骤：{dependency}"
+                )
+
+            if dependency == step_number:
+                return False, (
+                    f"步骤 {step_number} 不能依赖自身。"
+                )
+
+            if dependency > step_number:
+                return False, (
+                    f"步骤 {step_number} 不能依赖后续步骤：{dependency}"
+                )
+                # 4. 检查参数引用的步骤是否声明为依赖
+    for step in steps:
+        step_number = step["step"]
+        dependencies = step["depends_on"]
+        arguments = step["arguments"]
+
+        for name, value in arguments.items():
+
+            if isinstance(value, dict) and set(value.keys()) == {"from_step"}:
+                reference_step = value["from_step"]
+
+                if not isinstance(reference_step, int) or isinstance(reference_step, bool):
+                    return False, (
+                        f"步骤 {step_number} 的参数 {name} "
+                        "引用编号必须是整数。"
+                    )
+
+                if reference_step not in dependencies:
+                    return False, (
+                        f"步骤 {step_number} 引用了步骤 "
+                        f"{reference_step}，但没有声明对应依赖。"
+                    )
+
+    return True, "计划校验通过。"
+
+
+def plan_task(user_message):
+    """分析用户任务，并生成执行计划。"""
+
+    from src.llm import chat
+
+    planning_messages = [
+        {
+            "role": "system",
+            "content": PLANNING_SYSTEM_PROMPT
+        },
+        {
+            "role": "user",
+            "content": user_message
+        }
+    ]
+
+    # 1. 请求模型生成计划
+    message = chat(planning_messages)
+
+    if message is None or not message.content:
+        print("[Planning] 计划生成失败。")
+        return None
+
+    # 2. 将 JSON 文本转换为 Python 字典
+    try:
+        plan = json.loads(message.content)
+
+    except json.JSONDecodeError as e:
+        print(f"[Planning] JSON 解析失败：{e}")
+        print(f"[Planning] 模型原始回答：{message.content}")
+        return None
+
+    # 3. 检查计划是否合法
+    is_valid, error_message = validate_plan(plan)
+
+    if not is_valid:
+        print(f"[Planning] 计划校验失败：{error_message}")
+        return None
+
+    print("[Planning] 计划校验通过。")
+
+    # 4. 输出并返回计划
+    print("\n===== Agent 任务计划 =====")
+    print(json.dumps(plan, ensure_ascii=False, indent=4))
+
+    return plan
+
+
+# ==============================
+# Planning 执行器
+# ==============================
+
+def execute_plan(plan):
+    """按照任务计划依次执行工具。"""
+
+    # 1. 检查计划是否合法
+    is_valid, error_message = validate_plan(plan)
+
+    if not is_valid:
+        print(f"[Executor] 计划校验失败：{error_message}")
+        return None
+
+    # 2. 保存每一步的执行结果
+    step_results = {}
+
+    print("\n===== 开始执行任务计划 =====")
+        # 3. 按顺序遍历计划步骤
+    for step in plan["steps"]:
+        step_number = step["step"]
+        tool_name = step["tool"]
+        arguments = step["arguments"]
+
+        print(f"\n[Executor] 正在执行第 {step_number} 步：{tool_name}")
+        print(f"[Executor] {step['description']}")
+                # 4. 解析参数中的步骤结果引用
+        resolved_arguments = {}
+
+        for name, value in arguments.items():
+
+            if isinstance(value, dict) and set(value.keys()) == {"from_step"}:
+                reference_step = value["from_step"]
+
+                if reference_step not in step_results:
+                    print(
+                        f"[Executor] 错误：步骤 {step_number} "
+                        f"引用了尚未执行的步骤 {reference_step}"
+                    )
+                    return None
+
+                resolved_arguments[name] = step_results[reference_step]
+
+            else:
+                resolved_arguments[name] = value
+                    # 5. 检查工具参数是否完整
+        required_parameters = TOOL_PARAMETERS[tool_name]
+
+        missing_parameters = [
+            name for name in required_parameters
+            if name not in resolved_arguments
+        ]
+
+        extra_parameters = [
+            name for name in resolved_arguments
+            if name not in required_parameters
+        ]
+
+        if missing_parameters:
+            print(
+                f"[Executor] 缺少工具参数：{missing_parameters}"
+            )
+            return None
+
+        if extra_parameters:
+            print(
+                f"[Executor] 存在多余工具参数：{extra_parameters}"
+            )
+            return None
+                        # 6. 按照工具定义的顺序组装参数
+        tool_args = [
+            resolved_arguments[name]
+            for name in required_parameters
+        ]
+
+        # 7. 执行工具
+        result = run_tool(tool_name, *tool_args)
+
+        if result is None:
+            print(f"[Executor] 第 {step_number} 步执行失败，停止任务。")
+            return None
+
+        # 8. 保存当前步骤的执行结果
+        step_results[step_number] = result
+
+        print(f"[Executor] 第 {step_number} 步执行成功。")
+
+    # 9. 返回最后一步的执行结果
+    print("\n===== 任务计划执行完成 =====")
+
+    last_step = plan["steps"][-1]["step"]
+
+    return step_results[last_step]
+
+
+def run_planned_agent(user_message):
+    """先生成任务计划，再按照计划执行工具。"""
+
+    # 1. 生成任务计划
+    plan = plan_task(user_message)
+
+    if plan is None:
+        print("[Agent] 无法生成有效计划，任务终止。")
+        return None
+
+    # 2. 执行任务计划
+    result = execute_plan(plan)
+
+    if result is None:
+        print("[Agent] 任务执行失败。")
+        return None
+
+    # 3. 返回最终结果
+    print("\n[Agent] 计划任务执行成功。")
+
+    return result
+
 
 
 def reset_conversation():
@@ -242,12 +577,15 @@ FUNCTION_SCHEMAS = [
 def run_tool(tool_name, *args):
     """根据工具名称执行对应的 Python 函数。"""
 
-    if tool_name not in TOOLS:
-        print(f"工具不存在：{tool_name}")
+    # 1. 检查工具名称是否合法
+    if not isinstance(tool_name, str) or tool_name not in TOOLS:
+        print(f"不存在的工具：{tool_name}")
         return None
 
+    # 2. 获取对应的工具函数
     tool = TOOLS[tool_name]
 
+    # 3. 执行工具并处理参数错误
     try:
         result = tool(*args)
         return result
@@ -255,7 +593,6 @@ def run_tool(tool_name, *args):
     except TypeError as e:
         print(f"工具参数错误：{e}")
         return None
-
 
 # ==============================
 # 7. 处理模型的工具调用

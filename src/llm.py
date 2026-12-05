@@ -1,7 +1,7 @@
+
 import os
 from dotenv import load_dotenv
 from openai import OpenAI
-from src.agent import FUNCTION_SCHEMAS
 
 load_dotenv()
 
@@ -11,14 +11,14 @@ client = OpenAI(
     api_key=DEEPSEEK_API_KEY,
     base_url="https://api.deepseek.com"
 )
-def chat(messages):
-    try:
-        from src.agent import FUNCTION_SCHEMAS
 
+
+def chat(messages, tools=None):
+    try:
         response = client.chat.completions.create(
             model="deepseek-flash",
             messages=messages,
-            tools=FUNCTION_SCHEMAS
+            tools=tools
         )
 
         message = response.choices[0].message
