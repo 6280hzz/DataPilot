@@ -1,7 +1,13 @@
-
 from pathlib import Path
 
+import matplotlib
+matplotlib.use("Agg")
+
+import matplotlib.pyplot as plt
 import pandas as pd
+# 配置中文字体
+plt.rcParams["font.sans-serif"] = ["Microsoft YaHei"]
+plt.rcParams["axes.unicode_minus"] = False
 
 
 def load_csv(file_path=None):
@@ -47,6 +53,117 @@ def get_column_info(df):
 
 def get_numeric_summary(df):
     return df.describe()
+
+
+def plot_bar_chart(df, x_column, y_column, output_path="reports/bar_chart.png"):
+    """根据 DataFrame 中的两列数据生成柱状图。"""
+
+    if x_column not in df.columns or y_column not in df.columns:
+        print("指定的列不存在")
+        return None
+
+    try:
+        plt.figure(figsize=(10, 6))
+
+        plt.bar(df[x_column].astype(str), df[y_column])
+
+        plt.xlabel(x_column)
+        plt.ylabel(y_column)
+        plt.title(f"{y_column} by {x_column}")
+
+        plt.xticks(rotation=45)
+        plt.tight_layout()
+
+        output_file = Path(output_path)
+        output_file.parent.mkdir(parents=True, exist_ok=True)
+
+        plt.savefig(output_file, dpi=150)
+        plt.close()
+
+        print(f"柱状图已保存：{output_file}")
+        return str(output_file)
+
+    except (TypeError, ValueError) as e:
+        print(f"生成柱状图失败：{e}")
+        plt.close()
+        return None
+
+
+
+
+def plot_line_chart(df, x_column, y_column, output_path="reports/line_chart.png"):
+    """根据 DataFrame 中的两列数据生成折线图。"""
+
+    if x_column not in df.columns or y_column not in df.columns:
+        print("指定的列不存在")
+        return None
+
+    try:
+        plt.figure(figsize=(10, 6))
+
+        plt.plot(
+            df[x_column],
+            df[y_column],
+            marker="o"
+        )
+
+        plt.xlabel(x_column)
+        plt.ylabel(y_column)
+        plt.title(f"{y_column} by {x_column}")
+
+        plt.xticks(rotation=45)
+        plt.tight_layout()
+
+        output_file = Path(output_path)
+        output_file.parent.mkdir(parents=True, exist_ok=True)
+
+        plt.savefig(output_file, dpi=150)
+        plt.close()
+
+        print(f"折线图已保存：{output_file}")
+        return str(output_file)
+
+    except (TypeError, ValueError) as e:
+        print(f"生成折线图失败：{e}")
+        plt.close()
+        return None
+
+
+
+
+def plot_scatter_chart(df, x_column, y_column, output_path="reports/scatter_chart.png"):
+    """根据 DataFrame 中的两列数据生成散点图。"""
+
+    if x_column not in df.columns or y_column not in df.columns:
+        print("指定的列不存在")
+        return None
+
+    try:
+        plt.figure(figsize=(10, 6))
+
+        plt.scatter(df[x_column], df[y_column])
+
+        plt.xlabel(x_column)
+        plt.ylabel(y_column)
+        plt.title(f"{y_column} vs {x_column}")
+
+        plt.tight_layout()
+
+        output_file = Path(output_path)
+        output_file.parent.mkdir(parents=True, exist_ok=True)
+
+        plt.savefig(output_file, dpi=150)
+        plt.close()
+
+        print(f"散点图已保存：{output_file}")
+        return str(output_file)
+
+    except (TypeError, ValueError) as e:
+        print(f"生成散点图失败：{e}")
+        plt.close()
+        return None
+
+
 
 def filter_data(df, column, operator, value):
     if column not in df.columns:

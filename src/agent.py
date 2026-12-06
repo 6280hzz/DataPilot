@@ -8,6 +8,9 @@ from src.tools import (
     get_average,
     get_column_info,
     get_numeric_summary,
+    plot_bar_chart,
+    plot_line_chart,
+    plot_scatter_chart,
 )
 
 
@@ -55,6 +58,14 @@ PLANNING_SYSTEM_PROMPT = """
 
 6. get_numeric_summary
    参数:df
+7. plot_bar_chart
+   参数:df, x_column, y_column, output_path(可选)
+
+8. plot_line_chart
+   参数:df, x_column, y_column, output_path(可选)
+
+9. plot_scatter_chart
+   参数:df, x_column, y_column, output_path(可选)
 
 参数规则：
 1. 必须严格使用上面列出的参数名称。
@@ -62,7 +73,9 @@ PLANNING_SYSTEM_PROMPT = """
 3. 不允许将 df 改成 data。
 4. 不允许将多个参数合并成 condition。
 5. df 参数必须引用之前 load_csv 步骤的结果。
-6. 如果参数需要使用前面步骤的计算结果，
+6. x_column 和 y_column 必须填写 DataFrame 中真实存在的列名。
+7. output_path 是可选参数，不填写时使用工具默认保存路径。
+8. 如果参数需要使用前面步骤的计算结果，
    使用 {"from_step": 步骤编号} 引用。
 
 规划规则：
@@ -307,9 +320,18 @@ def execute_plan(plan):
             if name not in resolved_arguments
         ]
 
+        allowed_parameters = list(required_parameters)
+
+        if tool_name in [
+            "plot_bar_chart",
+            "plot_line_chart",
+            "plot_scatter_chart",
+        ]:
+            allowed_parameters.append("output_path")
+
         extra_parameters = [
             name for name in resolved_arguments
-            if name not in required_parameters
+            if name not in allowed_parameters
         ]
 
         if missing_parameters:
@@ -323,25 +345,33 @@ def execute_plan(plan):
                 f"[Executor] 存在多余工具参数：{extra_parameters}"
             )
             return None
-                        # 6. 按照工具定义的顺序组装参数
+            # 6. 按照工具定义的顺序组装参数
         tool_args = [
             resolved_arguments[name]
             for name in required_parameters
         ]
 
-        # 7. 执行工具
+        # 7. 如果用户指定了图片保存路径，则追加该参数
+        if tool_name in [
+            "plot_bar_chart",
+            "plot_line_chart",
+            "plot_scatter_chart",
+        ] and "output_path" in resolved_arguments:
+            tool_args.append(resolved_arguments["output_path"])
+
+        # 8. 执行工具
         result = run_tool(tool_name, *tool_args)
 
         if result is None:
             print(f"[Executor] 第 {step_number} 步执行失败，停止任务。")
             return None
 
-        # 8. 保存当前步骤的执行结果
+        # 9. 保存当前步骤的执行结果
         step_results[step_number] = result
 
         print(f"[Executor] 第 {step_number} 步执行成功。")
 
-    # 9. 返回最后一步的执行结果
+    # 10. 返回最后一步的执行结果
     print("\n===== 任务计划执行完成 =====")
 
     last_step = plan["steps"][-1]["step"]
@@ -394,6 +424,9 @@ TOOLS = {
     "get_average": get_average,
     "get_column_info": get_column_info,
     "get_numeric_summary": get_numeric_summary,
+    "plot_bar_chart": plot_bar_chart,
+    "plot_line_chart": plot_line_chart,
+    "plot_scatter_chart": plot_scatter_chart,
 }
 
 
@@ -422,6 +455,9 @@ TOOL_PARAMETERS = {
     "get_average": ["df", "column"],
     "get_column_info": ["df"],
     "get_numeric_summary": ["df"],
+    "plot_bar_chart": ["df", "x_column", "y_column"],
+    "plot_line_chart": ["df", "x_column", "y_column"],
+    "plot_scatter_chart": ["df", "x_column", "y_column"],
 }
 
 # ==============================
@@ -449,6 +485,7 @@ def validate_filter_operator(user_message, arguments):
 # ==============================
 def get_tool_arguments(tool_name, arguments, df):
     """根据工具名称自动组装工具所需的参数。"""
+
     parameter_names = TOOL_PARAMETERS.get(tool_name)
 
     if parameter_names is None:
@@ -463,6 +500,14 @@ def get_tool_arguments(tool_name, arguments, df):
             tool_args.append(arguments.get(name))
         else:
             tool_args.append(arguments[name])
+
+    # 如果用户指定了图片保存路径，则追加该参数
+    if tool_name in [
+        "plot_bar_chart",
+        "plot_line_chart",
+        "plot_scatter_chart",
+    ] and "output_path" in arguments:
+        tool_args.append(arguments["output_path"])
 
     return tool_args
 # ==============================
@@ -568,6 +613,81 @@ FUNCTION_SCHEMAS = [
                 "type": "object",
                 "properties": {},
                 "required": []
+            }
+        }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "plot_bar_chart",
+            "description": "根据指定的两列数据生成柱状图并保存为 PNG 图片",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "x_column": {
+                        "type": "string",
+                        "description": "横轴对应的列名"
+                    },
+                    "y_column": {
+                        "type": "string",
+                        "description": "纵轴对应的列名"
+                    },
+                    "output_path": {
+                        "type": "string",
+                        "description": "图片保存路径，可选，默认 reports/bar_chart.png"
+                    }
+                },
+                "required": ["x_column", "y_column"]
+            }
+        }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "plot_line_chart",
+            "description": "根据指定的两列数据生成折线图并保存为 PNG 图片",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "x_column": {
+                        "type": "string",
+                        "description": "横轴对应的列名"
+                    },
+                    "y_column": {
+                        "type": "string",
+                        "description": "纵轴对应的列名"
+                    },
+                    "output_path": {
+                        "type": "string",
+                        "description": "图片保存路径，可选，默认 reports/line_chart.png"
+                    }
+                },
+                "required": ["x_column", "y_column"]
+            }
+        }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "plot_scatter_chart",
+            "description": "根据指定的两列数据生成散点图并保存为 PNG 图片",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "x_column": {
+                        "type": "string",
+                        "description": "横轴对应的列名"
+                    },
+                    "y_column": {
+                        "type": "string",
+                        "description": "纵轴对应的列名"
+                    },
+                    "output_path": {
+                        "type": "string",
+                        "description": "图片保存路径，可选，默认 reports/scatter_chart.png"
+                    }
+                },
+                "required": ["x_column", "y_column"]
             }
         }
     }

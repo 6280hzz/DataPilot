@@ -22,3 +22,5 @@ __pycache__/
 
 # IDE settings
 .vscode/
+
+reports/*.png
