@@ -15,12 +15,15 @@ client = OpenAI(
 
 def chat(messages, tools=None):
     try:
-        response = client.chat.completions.create(
-            model="deepseek-flash",
-            messages=messages,
-            tools=tools
-        )
+        request_params = {
+            "model": "deepseek-flash",
+            "messages": messages
+        }
 
+        if tools is not None:
+            request_params["tools"] = tools
+
+        response = client.chat.completions.create(**request_params)
         message = response.choices[0].message
         return message
 
