@@ -118,6 +118,10 @@ def validate_plan(plan):
     for step in steps:
         if not isinstance(step, dict):
             return False, "步骤必须是字典格式。"
+        description = step.get("description")
+
+        if not isinstance(description, str) or not description.strip():
+            return False, "步骤 description 必须是非空字符串"
 
         step_number = step.get("step")
         tool_name = step.get("tool")

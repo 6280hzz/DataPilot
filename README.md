@@ -131,6 +131,35 @@ python -c "from src.agent import run_agent; print(run_agent('请读取 data/stud
 python -c "from src.agent import run_planned_agent; print(run_planned_agent('请读取 data/students.csv，计算 score 列的平均值，然后筛选出 score 高于平均分的学生。'))"
 ```
 
+
+## 自动化测试
+
+项目使用 pytest 编写自动化测试，覆盖任务计划校验、计划执行和 Agent 工作流程。
+
+### 安装开发依赖
+
+```bash
+pip install -r requirements-dev.txt
+```
+
+### 运行全部测试
+
+在项目根目录执行：
+
+```bash
+python -m pytest -v
+```
+
+### 测试覆盖范围
+
+- **Plan Validation**：测试任务计划结构、步骤编号、工具名称、依赖关系和参数引用是否合法。
+- **Description Validation**：测试步骤描述缺失、类型错误和空白等异常情况。
+- **Plan Execution**：测试工具执行顺序、步骤结果引用、参数校验和执行失败处理。
+- **Agent Integration**：通过模拟任务规划和工具执行，测试 Planning + Execution 完整流程。
+
+当前自动化测试使用 pytest 和 monkeypatch 模拟部分模型规划及工具执行行为，不依赖真实 DeepSeek API 调用。
+
+
 ## Planning + Execution 工作流程
 
 DataPilot 支持将复杂的数据分析需求拆分为多个步骤，先生成任务计划，再按照计划执行。
