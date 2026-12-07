@@ -55,6 +55,15 @@ DataPilot 是一个基于 Python、Pandas 和大语言模型构建的智能数�
 - **会话重置**：支持清空当前对话历史和已加载的数据，开启新的分析会话。
 - **独立会话模块**：通过 `session.py` 集中管理当前会话的对话历史和数据状态。
 
+### 7. RAG 知识库问答
+
+- **文档加载（Document Loading）**：支持读取本地 TXT 知识库文件。
+- **文本切分（Chunking）**：按照章节和段落优先切分文档，将长文本拆分为适合语义检索的文本块。
+- **文本向量化（Embedding）**：使用 SentenceTransformer 和 `BAAI/bge-small-zh-v1.5` 中文向量模型，将文本转换为 512 维向量。
+- **语义检索（Semantic Retrieval）**：使用余弦相似度计算用户问题与知识块之间的语义相似度，返回 Top-K 相关知识。
+- **RAG 上下文增强**：将检索到的知识注入当前用户消息，为大语言模型提供相关背景信息。
+- **RAG 与 Agent 协作**：知识库问答与原有 Function Calling、Agent Loop 协同工作，支持结合知识库和实际数据分析工具完成任务。
+
 ## 技术栈
 
 | 技术 | 用途 |
@@ -72,31 +81,41 @@ DataPilot 是一个基于 Python、Pandas 和大语言模型构建的智能数�
 | Conversation Memory | 对话历史管理 |
 | pytest | 自动化测试 |
 | Git / GitHub | 版本控制与项目管理 |
+| Sentence Transformers | 中文文本向量化与语义 Embedding |
+| scikit-learn | 使用余弦相似度计算文本向量相似度 |
 
 ## 项目结构
 
 ```text
 DataPilot/
-├── data/                       # CSV 测试数据
-├── reports/                    # 分析图表输出目录
+├── data/
+│   ├── sample.csv
+│   ├── students.csv
+│   └── knowledge_base.txt       # RAG 知识库
+├── reports/                     # 分析图表输出目录
 ├── src/
 │   ├── __init__.py
-│   ├── agent.py                # Agent 主流程与工具执行
-│   ├── llm.py                  # 大语言模型接口
-│   ├── planner.py              # 任务规划与计划校验
-│   ├── registry.py             # 工具注册与 Function Calling Schema
-│   ├── session.py              # 会话历史与 DataFrame 状态管理
-│   └── tools.py                # Pandas 数据分析与 Matplotlib 可视化工具
+│   ├── agent.py                 # Agent 主流程、工具执行与 CLI 入口
+│   ├── llm.py                   # 大语言模型接口
+│   ├── planner.py               # 任务规划与计划校验
+│   ├── registry.py              # 工具注册与 Function Calling Schema
+│   ├── session.py               # 会话历史与 DataFrame 状态管理
+│   ├── tools.py                 # Pandas 数据分析与 Matplotlib 可视化工具
+│   ├── embedding.py             # 文本向量化与语义检索
+│   ├── document_loader.py       # 文档加载与文本切分
+│   └── rag.py                   # RAG 知识库检索流程
 ├── tests/
-│   ├── test_agent_retry.py     # Agent 参数校验与重试测试
-│   ├── test_validate_plan.py   # 任务计划校验与执行测试
-│   └── test_visualization.py   # 数据可视化测试
-├── .env.example                # 环境变量配置示例
-├── .gitignore                  # Git 忽略配置
-├── pytest.ini                  # pytest 测试配置
-├── requirements.txt            # 项目运行依赖
-├── requirements-dev.txt        # 开发与测试依赖
-└── README.md                   # 项目说明文档
+│   ├── test_agent_retry.py
+│   ├── test_validate_plan.py
+│   ├── test_visualization.py
+│   ├── test_document_loader.py   # 文档加载与文本切分测试
+│   └── test_rag.py               # RAG 检索与 Agent 集成测试
+├── .env.example
+├── .gitignore
+├── pytest.ini
+├── requirements.txt
+├── requirements-dev.txt
+└── README.md
 ```
 
 ## 模块职责
@@ -109,6 +128,9 @@ DataPilot/
 | `registry.py` | 注册工具函数、管理工具描述、参数配置和 Function Calling Schema |
 | `session.py` | 管理当前会话的对话历史和 DataFrame 状态 |
 | `tools.py` | 实现 CSV 读取、数据分析、条件筛选和数据可视化工具 |
+| `embedding.py` | 使用 SentenceTransformer 将文本转换为向量，并通过余弦相似度实现语义检索 |
+| `document_loader.py` | 加载本地知识库文档，并按照章节、段落和文本长度进行切分 |
+| `rag.py` | 组织知识库加载、文本切分和 Top-K 语义检索流程 |
 
 ## 安装与运行
 
@@ -196,11 +218,13 @@ python -m pytest tests/test_agent_retry.py -v
 | `test_validate_plan.py` | 任务计划结构校验、依赖关系校验、步骤结果引用、计划执行和异常情况 |
 | `test_visualization.py` | 柱状图、折线图、散点图生成，以及缺失列处理 |
 | `test_agent_retry.py` | Agent 参数校验、错误参数拦截和自动重试机制 |
+| `test_document_loader.py` | 文档加载、章节识别、段落切分和长文本切分 |
+| `test_rag.py` | 知识库加载、语义检索和 RAG Agent 集成测试 |
 
-当前项目已完成 **31 项自动化测试**，最近一次全量测试结果：
+当前项目已完成 **40 项自动化测试**，最近一次全量测试结果：
 
 ```text
-31 passed
+40 passed
 ```
 
 ## Agent 工作流程

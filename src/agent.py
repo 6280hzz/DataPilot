@@ -334,16 +334,49 @@ def run_agent(user_message):
     """运行 Agent,支持连续对话和工具调用。"""
 
 
-# 确保系统提示词只添加一次
+    # 确保系统提示词只添加一次
     if not session.conversation_history or session.conversation_history[0].get("role") != "system":
         session.conversation_history.insert(
         0,
         {"role": "system", "content": SYSTEM_PROMPT}
     )
 
-    # 1. 保存用户消息
+    # 1. 使用 RAG 检索相关知识
+    try:
+        from src.rag import search_knowledge
+
+        knowledge_results = search_knowledge(
+            query=user_message,
+            top_k=3
+        )
+
+    except Exception as e:
+        print(f"[RAG] 知识检索失败：{e}")
+        knowledge_results = []
+
+    # 2. 构建增强后的用户消息
+    if knowledge_results:
+        knowledge_context = "\n".join(
+            [
+                f"{result['rank']}. {result['content']}"
+                for result in knowledge_results
+            ]
+        )
+
+        enhanced_message = (
+            "以下是从 DataPilot 知识库检索到的参考知识：\n"
+            f"{knowledge_context}\n\n"
+            "请结合这些知识回答用户问题。"
+            "如果参考知识不足以回答问题，请明确说明。\n\n"
+            f"用户问题：{user_message}"
+        )
+
+    else:
+        enhanced_message = user_message
+
+    # 3. 保存增强后的用户消息
     session.conversation_history.append(
-        {"role": "user", "content": user_message}
+        {"role": "user", "content": enhanced_message}
     )
 
     messages = session.conversation_history
@@ -422,3 +455,28 @@ def run_agent(user_message):
         session.current_df = df
 
     return "Agent 已达到最大执行轮数，请重新尝试。"
+
+# ==============================
+# 9. 命令行交互入口
+# ==============================
+
+if __name__ == "__main__":
+
+    print("欢迎使用 DataPilot 智能数据分析 Agent！")
+    print("输入 exit 或 quit 可以退出程序。")
+
+    while True:
+
+        user_input = input("\n请输入你的问题：").strip()
+
+        if user_input.lower() in ["exit", "quit"]:
+            print("DataPilot 已退出。")
+            break
+
+        if not user_input:
+            continue
+
+        result = run_agent(user_input)
+
+        print("\n===== Agent 回答 =====")
+        print(result)
