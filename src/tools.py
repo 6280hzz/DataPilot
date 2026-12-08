@@ -5,6 +5,7 @@ matplotlib.use("Agg")
 
 import matplotlib.pyplot as plt
 import pandas as pd
+import sys
 # 配置中文字体
 plt.rcParams["font.sans-serif"] = ["Microsoft YaHei"]
 plt.rcParams["axes.unicode_minus"] = False
@@ -24,7 +25,7 @@ def load_csv(file_path=None):
         df = pd.read_csv(file_path)
         return df
     except FileNotFoundError:
-        print(f"文件不存在：{file_path}")
+        print(f"文件不存在：{file_path}", file=sys.stderr)
         return None
 
 

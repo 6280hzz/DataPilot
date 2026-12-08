@@ -64,6 +64,17 @@ DataPilot 是一个基于 Python、Pandas 和大语言模型构建的智能数�
 - **RAG 上下文增强**：将检索到的知识注入当前用户消息，为大语言模型提供相关背景信息。
 - **RAG 与 Agent 协作**：知识库问答与原有 Function Calling、Agent Loop 协同工作，支持结合知识库和实际数据分析工具完成任务。
 
+### 8. MCP（Model Context Protocol）工具服务
+
+- **MCP Server**：基于 MCP Python SDK 创建 DataPilot MCP Server，对外提供标准化的数据分析工具接口。
+- **工具注册（Tool Registration）**：通过 `@mcp.tool()` 注册 CSV 读取、平均值计算和缺失值统计工具。
+- **工具发现（Tool Discovery）**：MCP Client 连接 Server 后，可以自动发现服务端提供的工具及其描述。
+- **工具调用（Tool Calling）**：通过 MCP Client 调用远程工具，实现 CSV 文件读取、指定列平均值计算和缺失值统计。
+- **标准输入输出通信（stdio Transport）**：通过 stdio 实现 MCP Client 与 MCP Server 之间的进程通信。
+- **异常处理**：验证未加载数据、文件不存在和列名不存在等异常场景，保证工具调用过程稳定。
+- **客户端与服务端分离**：将 MCP Server 和 MCP Client 独立实现，使 DataPilot 的数据分析能力能够通过标准协议向外部 Agent 提供。
+
+
 ## 技术栈
 
 | 技术 | 用途 |
@@ -87,6 +98,8 @@ DataPilot 是一个基于 Python、Pandas 和大语言模型构建的智能数�
 | LangChain Core | Prompt Template、Output Parser 和 LCEL 链式调用 |
 | LangChain OpenAI | 通过 OpenAI 兼容接口连接 DeepSeek 模型 |
 | LangGraph | 构建有状态 Agent 工作流，支持节点调度、条件路由、状态管理和失败处理 |
+| MCP Python SDK | 实现 MCP Server、MCP Client、工具注册、工具发现和 stdio 通信 |
+| MCP（Model Context Protocol） | 标准化 Agent 与外部工具之间的交互协议 |
 
 ## 项目结构
 
@@ -109,7 +122,10 @@ DataPilot/
 │   ├── document_loader.py
 │   ├── rag.py
 │   ├── langchain_practice.py
-│   └── langgraph_practice.py
+│   ├── langgraph_practice.py
+│   ├── mcp_server.py          # MCP Server：注册并提供数据分析工具
+│   ├── mcp_client.py          # MCP Client：连接服务端并调用工具
+│   └── mcp_error_test.py      # MCP 异常场景测试
 ├── tests/
 │   ├── test_agent_retry.py
 │   ├── test_validate_plan.py
@@ -139,6 +155,10 @@ DataPilot/
 | `rag.py` | 组织知识库加载、文本切分和 Top-K 语义检索流程 |
 | `langchain_practice.py` | 独立练习 LangChain Prompt Template、Output Parser、LCEL，并通过 ChatOpenAI 接入 DeepSeek |
 | `langgraph_practice.py` | 独立练习 LangGraph StateGraph、状态管理、节点调度、条件路由、Reducer、异常处理和 RetryPolicy，并集成 DataPilot Planner 与 Executor |
+| `mcp_server.py` | 创建 MCP Server，注册 CSV 读取、平均值计算和缺失值统计工具，并通过 stdio 提供服务 |
+| `mcp_client.py` | 创建 MCP Client，连接 MCP Server、发现工具并调用数据分析工具 |
+| `mcp_error_test.py` | 独立验证 MCP 工具在未加载数据、文件不存在和列名不存在时的异常处理能力 |
+
 
 ## 安装与运行
 
