@@ -86,6 +86,7 @@ DataPilot 是一个基于 Python、Pandas 和大语言模型构建的智能数�
 | LangChain | 大语言模型应用开发框架 |
 | LangChain Core | Prompt Template、Output Parser 和 LCEL 链式调用 |
 | LangChain OpenAI | 通过 OpenAI 兼容接口连接 DeepSeek 模型 |
+| LangGraph | 构建有状态 Agent 工作流，支持节点调度、条件路由、状态管理和失败处理 |
 
 ## 项目结构
 
@@ -107,7 +108,8 @@ DataPilot/
 │   ├── embedding.py
 │   ├── document_loader.py
 │   ├── rag.py
-│   └── langchain_practice.py
+│   ├── langchain_practice.py
+│   └── langgraph_practice.py
 ├── tests/
 │   ├── test_agent_retry.py
 │   ├── test_validate_plan.py
@@ -136,6 +138,7 @@ DataPilot/
 | `document_loader.py` | 加载本地知识库文档，并按照章节、段落和文本长度进行切分 |
 | `rag.py` | 组织知识库加载、文本切分和 Top-K 语义检索流程 |
 | `langchain_practice.py` | 独立练习 LangChain Prompt Template、Output Parser、LCEL，并通过 ChatOpenAI 接入 DeepSeek |
+| `langgraph_practice.py` | 独立练习 LangGraph StateGraph、状态管理、节点调度、条件路由、Reducer、异常处理和 RetryPolicy，并集成 DataPilot Planner 与 Executor |
 
 ## 安装与运行
 
