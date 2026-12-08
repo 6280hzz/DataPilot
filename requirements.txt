@@ -3,3 +3,8 @@ python-dotenv==1.2.4
 openai==3.62.2
 matplotlib==3.11.2
 sentence-transformers==6.3.0
+
+# LangChain
+langchain==1.5.2
+langchain-core==1.9.2
+langchain-openai==1.8.8

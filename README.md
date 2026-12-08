@@ -83,6 +83,9 @@ DataPilot 是一个基于 Python、Pandas 和大语言模型构建的智能数�
 | Git / GitHub | 版本控制与项目管理 |
 | Sentence Transformers | 中文文本向量化与语义 Embedding |
 | scikit-learn | 使用余弦相似度计算文本向量相似度 |
+| LangChain | 大语言模型应用开发框架 |
+| LangChain Core | Prompt Template、Output Parser 和 LCEL 链式调用 |
+| LangChain OpenAI | 通过 OpenAI 兼容接口连接 DeepSeek 模型 |
 
 ## 项目结构
 
@@ -95,21 +98,22 @@ DataPilot/
 ├── reports/                     # 分析图表输出目录
 ├── src/
 │   ├── __init__.py
-│   ├── agent.py                 # Agent 主流程、工具执行与 CLI 入口
-│   ├── llm.py                   # 大语言模型接口
-│   ├── planner.py               # 任务规划与计划校验
-│   ├── registry.py              # 工具注册与 Function Calling Schema
-│   ├── session.py               # 会话历史与 DataFrame 状态管理
-│   ├── tools.py                 # Pandas 数据分析与 Matplotlib 可视化工具
-│   ├── embedding.py             # 文本向量化与语义检索
-│   ├── document_loader.py       # 文档加载与文本切分
-│   └── rag.py                   # RAG 知识库检索流程
+│   ├── agent.py
+│   ├── llm.py
+│   ├── planner.py
+│   ├── registry.py
+│   ├── session.py
+│   ├── tools.py
+│   ├── embedding.py
+│   ├── document_loader.py
+│   ├── rag.py
+│   └── langchain_practice.py
 ├── tests/
 │   ├── test_agent_retry.py
 │   ├── test_validate_plan.py
 │   ├── test_visualization.py
-│   ├── test_document_loader.py   # 文档加载与文本切分测试
-│   └── test_rag.py               # RAG 检索与 Agent 集成测试
+│   ├── test_document_loader.py
+│   └── test_rag.py
 ├── .env.example
 ├── .gitignore
 ├── pytest.ini
@@ -131,6 +135,7 @@ DataPilot/
 | `embedding.py` | 使用 SentenceTransformer 将文本转换为向量，并通过余弦相似度实现语义检索 |
 | `document_loader.py` | 加载本地知识库文档，并按照章节、段落和文本长度进行切分 |
 | `rag.py` | 组织知识库加载、文本切分和 Top-K 语义检索流程 |
+| `langchain_practice.py` | 独立练习 LangChain Prompt Template、Output Parser、LCEL，并通过 ChatOpenAI 接入 DeepSeek |
 
 ## 安装与运行
 
