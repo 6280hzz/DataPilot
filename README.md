@@ -1,3 +1,4 @@
+
 # DataPilot
 
 **DataPilot — 基于大语言模型的智能数据分析 Agent**
@@ -74,7 +75,6 @@ DataPilot 是一个基于 Python、Pandas 和大语言模型构建的智能数�
 - **异常处理**：验证未加载数据、文件不存在和列名不存在等异常场景，保证工具调用过程稳定。
 - **客户端与服务端分离**：将 MCP Server 和 MCP Client 独立实现，使 DataPilot 的数据分析能力能够通过标准协议向外部 Agent 提供。
 
-
 ### 9. Agent Evaluation 与 Observability
 
 - **评估数据集（Evaluation Dataset）**：通过 `data/evaluation_cases.json` 管理标准化评估用例，定义用户输入、预期工具、预期参数和预期执行状态。
@@ -89,6 +89,15 @@ DataPilot 是一个基于 Python、Pandas 和大语言模型构建的智能数�
 - **结构化日志（Structured Logging）**：使用 JSON 格式记录工具调用和模型 Token 使用情况，日志保存在 `reports/agent.log`。
 - **评估报告（Evaluation Report）**：将评估结果和指标汇总保存为 `reports/evaluation_report.json`，支持模拟评估和真实 Agent 评估两种运行模式。
 
+### 10. 配置管理与环境变量
+
+- **集中式配置管理（Configuration Management）**：通过 `config.py` 统一管理模型 API Key、模型名称和 API Base URL。
+- **环境变量加载**：使用 `python-dotenv` 从项目根目录的 `.env` 文件加载配置。
+- **API Key 安全管理**：将真实 API Key 保存在本地 `.env` 文件中，并通过 `.gitignore` 防止密钥文件被提交到 GitHub。
+- **示例配置文件**：提供 `.env.example`，方便开发者了解项目所需的环境变量。
+- **配置校验（Configuration Validation）**：在模型客户端初始化前检查 API Key、模型名称和 API 地址，避免缺少配置时执行模型调用。
+- **模型配置解耦**：通过环境变量配置模型名称和 API Base URL，避免在 `llm.py` 中硬编码模型参数。
+- **配置单元测试**：通过 pytest 测试正常配置、缺失配置、占位符和空白字符串等异常场景。
 
 ## 技术栈
 
@@ -115,19 +124,17 @@ DataPilot 是一个基于 Python、Pandas 和大语言模型构建的智能数�
 | LangGraph | 构建有状态 Agent 工作流，支持节点调度、条件路由、状态管理和失败处理 |
 | MCP Python SDK | 实现 MCP Server、MCP Client、工具注册、工具发现和 stdio 通信 |
 | MCP（Model Context Protocol） | 标准化 Agent 与外部工具之间的交互协议 |
-| pytest | 自动化测试与回归测试 |
 | Python Logging | Agent 运行日志与异常追踪 |
 | JSON Logging | 结构化工具调用日志记录 |
 | UUID | 工具调用 Trace ID 生成 |
 | time.perf_counter | 工具执行耗时统计 |
 | Agent Evaluation | Agent 工具选择、参数和执行状态评估 |
 | Observability | 工具调用监控、异常记录和 Token Usage 统计 |
-
+| python-dotenv | 从 `.env` 文件加载环境变量 |
 
 ## 项目结构
 
 ```text
-
 DataPilot/
 ├── data/
 │   ├── sample.csv
@@ -140,6 +147,7 @@ DataPilot/
 │   └── *.png                   # 数据分析图表
 ├── src/
 │   ├── __init__.py
+│   ├── config.py               # 环境变量与模型配置管理
 │   ├── agent.py
 │   ├── llm.py
 │   ├── planner.py
@@ -157,27 +165,27 @@ DataPilot/
 │   ├── mcp_client.py
 │   └── mcp_error_test.py
 ├── tests/
+│   ├── test_config.py          # 配置管理与环境变量校验测试
 │   ├── test_agent_retry.py
-│   ├── test_validate_plan.py
-│   ├── test_visualization.py
 │   ├── test_document_loader.py
-│   ├── test_rag.py
 │   ├── test_evaluation.py
-│   └── test_observability.py
+│   ├── test_observability.py
+│   ├── test_rag.py
+│   ├── test_validate_plan.py
+│   └── test_visualization.py
 ├── .env.example
 ├── .gitignore
 ├── pytest.ini
 ├── requirements.txt
 ├── requirements-dev.txt
 └── README.md
-
 ```
 
 ## 模块职责
 
-
 | 模块 | 主要职责 |
 |---|---|
+| `config.py` | 集中管理环境变量和模型配置，加载 `.env` 文件，并校验 API Key、模型名称和 API Base URL |
 | `agent.py` | Agent 主流程、工具调用处理、任务执行与对话编排，并通过统一工具执行入口接入可观测性监控 |
 | `llm.py` | 封装 DeepSeek 大模型调用接口，支持普通对话、Function Calling 和 Token 使用量记录 |
 | `planner.py` | 生成任务计划、校验计划结构和执行条件 |
@@ -194,8 +202,6 @@ DataPilot/
 | `mcp_server.py` | 创建 MCP Server，注册 CSV 读取、平均值计算和缺失值统计工具，并通过 stdio 提供服务 |
 | `mcp_client.py` | 创建 MCP Client，连接 MCP Server、发现工具并调用数据分析工具 |
 | `mcp_error_test.py` | 独立验证 MCP 工具在未加载数据、文件不存在和列名不存在时的异常处理能力 |
-
-
 
 ## 安装与运行
 
@@ -236,15 +242,38 @@ pip install -r requirements-dev.txt
 
 ### 4. 配置环境变量
 
-在项目根目录创建 `.env` 文件，并配置 DeepSeek API Key：
+在项目根目录下，复制 `.env.example` 并创建 `.env` 文件。
+
+Windows PowerShell：
+
+```powershell
+Copy-Item .env.example .env
+```
+
+打开 `.env`，填写自己的 DeepSeek API 配置：
 
 ```env
 DEEPSEEK_API_KEY=your_deepseek_api_key
+DEEPSEEK_MODEL=deepseek-flash
+DEEPSEEK_BASE_URL=https://api.deepseek.com
 ```
 
-请将 `your_deepseek_api_key` 替换为自己的 API Key。
+配置说明：
 
-注意：不要将 `.env` 文件或真实 API Key 上传到 GitHub。
+| 环境变量 | 说明 |
+|---|---|
+| `DEEPSEEK_API_KEY` | DeepSeek API 密钥 |
+| `DEEPSEEK_MODEL` | 使用的模型名称 |
+| `DEEPSEEK_BASE_URL` | 模型 API 接口地址 |
+
+项目通过 `src/config.py` 统一加载和校验配置，`src/llm.py` 使用这些配置初始化模型客户端。
+
+注意事项：
+
+- 请将 `your_deepseek_api_key` 替换为自己的真实 API Key。
+- `.env` 仅保存在本地，不要上传到 GitHub。
+- `.env.example` 仅用于展示配置格式，不要填写真实 API Key。
+- 如果缺少必要配置或配置不合法，程序会在初始化模型客户端时抛出配置错误。
 
 ### 5. 准备数据
 
@@ -254,7 +283,7 @@ DEEPSEEK_API_KEY=your_deepseek_api_key
 
 ## 自动化测试
 
-项目使用 pytest 构建自动化测试体系，对任务规划、计划执行、工具调用、参数校验、重试机制和数据可视化等功能进行测试。
+项目使用 pytest 构建自动化测试体系，对任务规划、计划执行、工具调用、参数校验、重试机制、数据可视化、配置管理、RAG、评估和可观测性等功能进行测试。
 
 ### 1. 运行全部测试
 
@@ -276,10 +305,17 @@ python -m pytest --collect-only -q
 python -m pytest tests/test_agent_retry.py -v
 ```
 
+配置管理测试：
+
+```powershell
+python -m pytest tests/test_config.py -v
+```
+
 ### 4. 测试覆盖范围
 
 | 测试文件 | 测试内容 |
 |---|---|
+| `test_config.py` | 配置读取与校验、缺失 API Key、占位符、空白 API Key、模型名称和 API 地址异常 |
 | `test_validate_plan.py` | 任务计划结构校验、依赖关系校验、步骤结果引用、计划执行和异常情况 |
 | `test_visualization.py` | 柱状图、折线图、散点图生成，以及缺失列处理 |
 | `test_agent_retry.py` | Agent 参数校验、错误参数拦截和自动重试机制 |
@@ -288,11 +324,9 @@ python -m pytest tests/test_agent_retry.py -v
 | `test_evaluation.py` | 评估数据集加载、工具选择准确率、参数准确率、任务成功状态和评估指标计算 |
 | `test_observability.py` | Trace ID 生成、工具调用日志、执行耗时、异常记录、工具调用历史和 Token Usage |
 
-
-当前项目已建立覆盖 Agent 核心功能、RAG、评估和可观测性模块的自动化测试体系。
+当前项目已建立覆盖 Agent 核心功能、RAG、配置管理、评估和可观测性模块的自动化测试体系。
 
 最近一次全量测试结果以实际执行的 pytest 输出为准。
-
 
 ## Agent 工作流程
 
@@ -340,9 +374,12 @@ Executor 按步骤执行任务
 
 项目在基础 Agent 功能之外，逐步引入工程化设计：
 
-- **模块化架构**：将 Agent 主流程、任务规划、工具注册、会话状态、模型调用和业务工具拆分为独立模块。
+- **模块化架构**：将 Agent 主流程、任务规划、工具注册、会话状态、模型调用、配置管理和业务工具拆分为独立模块。
 - **模块职责划分**：减少不同业务职责之间的耦合，提高代码可维护性。
 - **工具注册机制**：集中管理工具函数及其调用 Schema，方便后续扩展新工具。
+- **配置集中管理**：使用环境变量管理模型配置，将 API Key 与业务代码分离。
+- **密钥安全管理**：通过 `.env` 和 `.gitignore` 避免将真实 API Key 提交到代码仓库。
+- **配置校验**：在模型客户端初始化前检查必要配置，尽早发现环境配置问题。
 - **异常处理**：在工具执行环节捕获运行时异常，并向 Agent 返回失败状态。
 - **参数验证**：在执行工具之前校验模型生成的参数，降低错误调用风险。
 - **自动化测试**：使用 pytest 验证核心功能，减少代码调整带来的回归问题。

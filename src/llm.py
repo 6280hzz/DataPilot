@@ -1,26 +1,36 @@
 
-import os
-
-from dotenv import load_dotenv
 from openai import OpenAI
+
+from src.config import (
+    DEEPSEEK_API_KEY,
+    DEEPSEEK_MODEL,
+    DEEPSEEK_BASE_URL,
+    validate_config,
+)
 
 from src.observability import record_token_usage
 
 
-load_dotenv()
+# ==============================
+# 1. 初始化模型客户端
+# ==============================
 
-DEEPSEEK_API_KEY = os.getenv("DEEPSEEK_API_KEY")
+validate_config()
 
 client = OpenAI(
     api_key=DEEPSEEK_API_KEY,
-    base_url="https://api.deepseek.com"
+    base_url=DEEPSEEK_BASE_URL
 )
 
+
+# ==============================
+# 2. 模型调用
+# ==============================
 
 def chat(messages, tools=None):
     try:
         request_params = {
-            "model": "deepseek-flash",
+            "model": DEEPSEEK_MODEL,
             "messages": messages
         }
 
@@ -37,7 +47,7 @@ def chat(messages, tools=None):
                 prompt_tokens=usage.prompt_tokens,
                 completion_tokens=usage.completion_tokens,
                 total_tokens=usage.total_tokens,
-                model=request_params["model"]
+                model=DEEPSEEK_MODEL
             )
 
         message = response.choices[0].message
