@@ -24,3 +24,7 @@ __pycache__/
 .vscode/
 
 reports/*.png
+
+# Agent logs and generated evaluation reports
+reports/*.log
+reports/evaluation_report.json

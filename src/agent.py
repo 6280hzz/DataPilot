@@ -1,6 +1,7 @@
 
 import json
 import src.session as session
+from src.observability import observe_tool
 
 from src.registry import (
     TOOLS,
@@ -232,8 +233,9 @@ def get_tool_arguments(tool_name, arguments, df):
 # 6. 工具执行函数
 # ==============================
 
+
 def run_tool(tool_name, *args):
-    """根据工具名称执行对应的 Python 函数。"""
+    """根据工具名称执行对应的 Python 函数，并记录监控信息。"""
 
     # 1. 检查工具名称是否合法
     if not isinstance(tool_name, str) or tool_name not in TOOLS:
@@ -243,14 +245,18 @@ def run_tool(tool_name, *args):
     # 2. 获取对应的工具函数
     tool = TOOLS[tool_name]
 
-    # 3. 执行工具并处理参数错误
+    # 3. 使用可观测性装饰器监控工具执行
+    observed_tool = observe_tool(tool_name)(tool)
+
+    # 4. 执行工具并处理参数错误
     try:
-        result = tool(*args)
+        result = observed_tool(*args)
         return result
 
     except Exception as e:
         print(f"工具执行失败 [{tool_name}]：{type(e).__name__}: {e}")
         return None
+
 # ==============================
 # 7. 处理模型的工具调用
 # ==============================

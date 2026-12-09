@@ -75,6 +75,21 @@ DataPilot 是一个基于 Python、Pandas 和大语言模型构建的智能数�
 - **客户端与服务端分离**：将 MCP Server 和 MCP Client 独立实现，使 DataPilot 的数据分析能力能够通过标准协议向外部 Agent 提供。
 
 
+### 9. Agent Evaluation 与 Observability
+
+- **评估数据集（Evaluation Dataset）**：通过 `data/evaluation_cases.json` 管理标准化评估用例，定义用户输入、预期工具、预期参数和预期执行状态。
+- **工具选择准确率（Tool Selection Accuracy）**：比较 Agent 实际调用的工具与预期工具，评估工具选择是否正确。
+- **参数准确率（Parameter Accuracy）**：比较实际工具参数与标准参数，检查工具调用参数的正确性。
+- **任务成功率（Task Success Rate）**：根据预期执行状态和实际工具执行状态，统计任务执行状态符合预期的比例。
+- **工具执行成功率（Execution Success Rate）**：统计所有被记录的工具调用中成功执行的比例。
+- **工具调用监控（Tool Call Observability）**：通过装饰器自动记录工具名称、执行参数、执行耗时、成功状态和异常信息。
+- **Trace ID**：为每次工具调用生成唯一标识，便于定位和追踪单次工具执行。
+- **Latency Tracking**：使用 `time.perf_counter()` 记录工具执行耗时。
+- **Token Usage Tracking**：记录大语言模型调用的输入 Token、输出 Token 和总 Token 数量。
+- **结构化日志（Structured Logging）**：使用 JSON 格式记录工具调用和模型 Token 使用情况，日志保存在 `reports/agent.log`。
+- **评估报告（Evaluation Report）**：将评估结果和指标汇总保存为 `reports/evaluation_report.json`，支持模拟评估和真实 Agent 评估两种运行模式。
+
+
 ## 技术栈
 
 | 技术 | 用途 |
@@ -100,16 +115,29 @@ DataPilot 是一个基于 Python、Pandas 和大语言模型构建的智能数�
 | LangGraph | 构建有状态 Agent 工作流，支持节点调度、条件路由、状态管理和失败处理 |
 | MCP Python SDK | 实现 MCP Server、MCP Client、工具注册、工具发现和 stdio 通信 |
 | MCP（Model Context Protocol） | 标准化 Agent 与外部工具之间的交互协议 |
+| pytest | 自动化测试与回归测试 |
+| Python Logging | Agent 运行日志与异常追踪 |
+| JSON Logging | 结构化工具调用日志记录 |
+| UUID | 工具调用 Trace ID 生成 |
+| time.perf_counter | 工具执行耗时统计 |
+| Agent Evaluation | Agent 工具选择、参数和执行状态评估 |
+| Observability | 工具调用监控、异常记录和 Token Usage 统计 |
+
 
 ## 项目结构
 
 ```text
+
 DataPilot/
 ├── data/
 │   ├── sample.csv
 │   ├── students.csv
-│   └── knowledge_base.txt       # RAG 知识库
-├── reports/                     # 分析图表输出目录
+│   ├── knowledge_base.txt       # RAG 知识库
+│   └── evaluation_cases.json   # Agent 评估数据集
+├── reports/
+│   ├── agent.log               # Agent 运行日志
+│   ├── evaluation_report.json  # 评估结果报告
+│   └── *.png                   # 数据分析图表
 ├── src/
 │   ├── __init__.py
 │   ├── agent.py
@@ -121,31 +149,37 @@ DataPilot/
 │   ├── embedding.py
 │   ├── document_loader.py
 │   ├── rag.py
+│   ├── evaluation.py           # Agent 评估模块
+│   ├── observability.py        # Agent 可观测性模块
 │   ├── langchain_practice.py
 │   ├── langgraph_practice.py
-│   ├── mcp_server.py          # MCP Server：注册并提供数据分析工具
-│   ├── mcp_client.py          # MCP Client：连接服务端并调用工具
-│   └── mcp_error_test.py      # MCP 异常场景测试
+│   ├── mcp_server.py
+│   ├── mcp_client.py
+│   └── mcp_error_test.py
 ├── tests/
 │   ├── test_agent_retry.py
 │   ├── test_validate_plan.py
 │   ├── test_visualization.py
 │   ├── test_document_loader.py
-│   └── test_rag.py
+│   ├── test_rag.py
+│   ├── test_evaluation.py
+│   └── test_observability.py
 ├── .env.example
 ├── .gitignore
 ├── pytest.ini
 ├── requirements.txt
 ├── requirements-dev.txt
 └── README.md
+
 ```
 
 ## 模块职责
 
+
 | 模块 | 主要职责 |
 |---|---|
-| `agent.py` | Agent 主流程、工具调用处理、任务执行与对话编排 |
-| `llm.py` | 封装 DeepSeek 大模型调用接口，支持普通对话和 Function Calling |
+| `agent.py` | Agent 主流程、工具调用处理、任务执行与对话编排，并通过统一工具执行入口接入可观测性监控 |
+| `llm.py` | 封装 DeepSeek 大模型调用接口，支持普通对话、Function Calling 和 Token 使用量记录 |
 | `planner.py` | 生成任务计划、校验计划结构和执行条件 |
 | `registry.py` | 注册工具函数、管理工具描述、参数配置和 Function Calling Schema |
 | `session.py` | 管理当前会话的对话历史和 DataFrame 状态 |
@@ -153,11 +187,14 @@ DataPilot/
 | `embedding.py` | 使用 SentenceTransformer 将文本转换为向量，并通过余弦相似度实现语义检索 |
 | `document_loader.py` | 加载本地知识库文档，并按照章节、段落和文本长度进行切分 |
 | `rag.py` | 组织知识库加载、文本切分和 Top-K 语义检索流程 |
+| `evaluation.py` | 加载评估数据集，评估工具选择、参数匹配和执行状态，计算评估指标并生成 JSON 报告 |
+| `observability.py` | 记录工具调用日志、Trace ID、执行耗时、异常信息和模型 Token 使用量 |
 | `langchain_practice.py` | 独立练习 LangChain Prompt Template、Output Parser、LCEL，并通过 ChatOpenAI 接入 DeepSeek |
 | `langgraph_practice.py` | 独立练习 LangGraph StateGraph、状态管理、节点调度、条件路由、Reducer、异常处理和 RetryPolicy，并集成 DataPilot Planner 与 Executor |
 | `mcp_server.py` | 创建 MCP Server，注册 CSV 读取、平均值计算和缺失值统计工具，并通过 stdio 提供服务 |
 | `mcp_client.py` | 创建 MCP Client，连接 MCP Server、发现工具并调用数据分析工具 |
 | `mcp_error_test.py` | 独立验证 MCP 工具在未加载数据、文件不存在和列名不存在时的异常处理能力 |
+
 
 
 ## 安装与运行
@@ -248,12 +285,14 @@ python -m pytest tests/test_agent_retry.py -v
 | `test_agent_retry.py` | Agent 参数校验、错误参数拦截和自动重试机制 |
 | `test_document_loader.py` | 文档加载、章节识别、段落切分和长文本切分 |
 | `test_rag.py` | 知识库加载、语义检索和 RAG Agent 集成测试 |
+| `test_evaluation.py` | 评估数据集加载、工具选择准确率、参数准确率、任务成功状态和评估指标计算 |
+| `test_observability.py` | Trace ID 生成、工具调用日志、执行耗时、异常记录、工具调用历史和 Token Usage |
 
-当前项目已完成 **40 项自动化测试**，最近一次全量测试结果：
 
-```text
-40 passed
-```
+当前项目已建立覆盖 Agent 核心功能、RAG、评估和可观测性模块的自动化测试体系。
+
+最近一次全量测试结果以实际执行的 pytest 输出为准。
+
 
 ## Agent 工作流程
 

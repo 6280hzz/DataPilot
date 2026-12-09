@@ -1,7 +1,11 @@
 
 import os
+
 from dotenv import load_dotenv
 from openai import OpenAI
+
+from src.observability import record_token_usage
+
 
 load_dotenv()
 
@@ -24,7 +28,20 @@ def chat(messages, tools=None):
             request_params["tools"] = tools
 
         response = client.chat.completions.create(**request_params)
+
+        # 记录模型 Token 使用量
+        usage = response.usage
+
+        if usage is not None:
+            record_token_usage(
+                prompt_tokens=usage.prompt_tokens,
+                completion_tokens=usage.completion_tokens,
+                total_tokens=usage.total_tokens,
+                model=request_params["model"]
+            )
+
         message = response.choices[0].message
+
         return message
 
     except Exception as e:

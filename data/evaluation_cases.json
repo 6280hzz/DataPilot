@@ -1,0 +1,33 @@
+
+[
+  {
+    "id": "eval_001",
+    "category": "calculation",
+    "user_input": "计算 score 列的平均值",
+    "expected_tool": "get_average",
+    "expected_parameters": {
+      "column": "score"
+    },
+    "expected_success": true
+  },
+  {
+    "id": "eval_002",
+    "category": "missing_values",
+    "user_input": "分析数据中的缺失值",
+    "expected_tool": "get_missing_values",
+    "expected_parameters": {},
+    "expected_success": true
+  },
+  {
+    "id": "eval_003",
+    "category": "filter",
+    "user_input": "筛选 score 大于 80 的学生",
+    "expected_tool": "filter_data",
+    "expected_parameters": {
+      "column": "score",
+      "operator": ">",
+      "value": 80
+    },
+    "expected_success": true
+  }
+]
