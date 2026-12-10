@@ -1,4 +1,3 @@
-
 import json
 import logging
 import time
@@ -8,6 +7,7 @@ import inspect
 from datetime import datetime
 from functools import wraps
 from pathlib import Path
+from logging.handlers import RotatingFileHandler
 
 
 # ==============================
@@ -23,8 +23,10 @@ logger = logging.getLogger("DataPilot")
 logger.setLevel(logging.INFO)
 
 if not logger.handlers:
-    file_handler = logging.FileHandler(
+    file_handler = RotatingFileHandler(
         LOG_FILE,
+        maxBytes=5 * 1024 * 1024,
+        backupCount=5,
         encoding="utf-8"
     )
 
@@ -130,6 +132,80 @@ def record_token_usage(
 
 
 # ==============================
+# 5. 统一异常日志记录
+# ==============================
+
+def record_exception(
+    message,
+    exception,
+    trace_id=None,
+    extra=None
+):
+    """统一记录异常信息和完整堆栈。"""
+
+    record = {
+        "timestamp": datetime.now().isoformat(),
+        "event": "exception",
+        "message": message,
+        "exception_type": type(exception).__name__,
+        "error": str(exception),
+        "trace_id": trace_id,
+        "extra": extra or {},
+    }
+
+    logger.error(
+        json.dumps(record, ensure_ascii=False),
+        exc_info=(
+            type(exception),
+            exception,
+            exception.__traceback__
+        )
+    )
+
+    return record
+
+
+# ==============================
+# 6. 统一日志接口
+# ==============================
+
+def log_debug(message, extra=None):
+    """记录调试信息"""
+
+    logger.debug(
+        message,
+        extra=extra
+    )
+
+
+def log_info(message, extra=None):
+    """记录普通运行信息"""
+
+    logger.info(
+        message,
+        extra=extra
+    )
+
+
+def log_warning(message, extra=None):
+    """记录警告信息"""
+
+    logger.warning(
+        message,
+        extra=extra
+    )
+
+
+def log_error(message, extra=None):
+    """记录错误信息"""
+
+    logger.error(
+        message,
+        extra=extra
+    )
+
+
+# ==============================
 # 4. 工具调用监控装饰器
 # ==============================
 
@@ -170,6 +246,17 @@ def observe_tool(tool_name):
 
             except Exception as exc:
                 error = exc
+
+                record_exception(
+                    message=f"工具执行失败：{tool_name}",
+                    exception=exc,
+                    trace_id=trace_id,
+                    extra={
+                        "tool_name": tool_name,
+                        "parameters": parameters,
+                    },
+                )
+
                 raise
 
             finally:

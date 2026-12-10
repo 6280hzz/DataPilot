@@ -8,7 +8,10 @@ from src.config import (
     validate_config,
 )
 
-from src.observability import record_token_usage
+from src.observability import (
+    record_token_usage,
+    log_error,
+)
 
 
 # ==============================
@@ -55,5 +58,11 @@ def chat(messages, tools=None):
         return message
 
     except Exception as e:
-        print(f"模型调用失败：{e}")
+        log_error(
+            f"模型调用失败：{type(e).__name__}: {e}",
+            extra={
+                "source_module": "llm",
+                "exception_type": type(e).__name__,
+            },
+        )
         return None

@@ -164,3 +164,114 @@ def test_record_token_usage():
     assert record["prompt_tokens"] == 100
     assert record["completion_tokens"] == 50
     assert record["total_tokens"] == 150
+
+def test_log_rotation_configuration():
+    """测试日志轮转配置"""
+
+    import logging
+    from logging.handlers import RotatingFileHandler
+    from src.observability import logger
+
+    handlers = [
+        handler
+        for handler in logger.handlers
+        if isinstance(handler, RotatingFileHandler)
+    ]
+
+    assert len(handlers) >= 1
+
+    handler = handlers[0]
+
+    assert handler.maxBytes == 5 * 1024 * 1024
+    assert handler.backupCount == 5
+
+def test_record_exception():
+    """测试统一异常记录功能"""
+
+    from src.observability import record_exception
+
+    try:
+        raise ValueError("模拟配置错误")
+
+    except ValueError as exc:
+        record = record_exception(
+            message="配置处理失败",
+            exception=exc,
+            trace_id="exception-test-001",
+            extra={"module": "config"},
+        )
+
+    assert record["event"] == "exception"
+    assert record["message"] == "配置处理失败"
+    assert record["exception_type"] == "ValueError"
+    assert record["error"] == "模拟配置错误"
+    assert record["trace_id"] == "exception-test-001"
+    assert record["extra"]["module"] == "config"
+
+def test_observe_tool_records_exception():
+    """测试工具异常是否自动记录完整异常信息"""
+
+    from src.observability import (
+        get_tool_call_history,
+        clear_tool_call_history,
+        LOG_FILE,
+    )
+
+    clear_tool_call_history()
+
+    @observe_tool("auto_error_test")
+    def failing_tool():
+        raise ValueError("工具自动异常测试")
+
+    try:
+        failing_tool()
+        assert False, "预期应该抛出 ValueError"
+
+    except ValueError as exc:
+        assert str(exc) == "工具自动异常测试"
+
+    history = get_tool_call_history()
+
+    assert len(history) == 1
+    assert history[0]["tool_name"] == "auto_error_test"
+    assert history[0]["success"] is False
+    assert history[0]["error"] == "工具自动异常测试"
+
+    logs = LOG_FILE.read_text(encoding="utf-8")
+
+    assert "工具自动异常测试" in logs
+    assert "Traceback (most recent call last)" in logs
+
+def test_unified_logging_interfaces(caplog):
+    """测试统一日志接口"""
+
+    import logging
+
+    from src.observability import (
+        log_debug,
+        log_info,
+        log_warning,
+        log_error,
+        logger,
+    )
+
+    original_level = logger.level
+
+    try:
+        logger.setLevel(logging.DEBUG)
+
+        with caplog.at_level(logging.DEBUG, logger="DataPilot"):
+            log_debug("测试 DEBUG 日志")
+            log_info("测试 INFO 日志")
+            log_warning("测试 WARNING 日志")
+            log_error("测试 ERROR 日志")
+
+        messages = [record.message for record in caplog.records]
+
+        assert "测试 DEBUG 日志" in messages
+        assert "测试 INFO 日志" in messages
+        assert "测试 WARNING 日志" in messages
+        assert "测试 ERROR 日志" in messages
+
+    finally:
+        logger.setLevel(original_level)

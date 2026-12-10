@@ -1,11 +1,10 @@
-
 # DataPilot
 
 **DataPilot — 基于大语言模型的智能数据分析 Agent**
 
 DataPilot 是一个基于 Python、Pandas 和大语言模型构建的智能数据分析 Agent。用户可以通过自然语言提出数据分析需求，Agent 自动理解任务、规划执行步骤，并调用相应的数据分析工具，完成 CSV 数据读取、数据结构分析、缺失值统计、数值计算、条件筛选和数据可视化等任务，最终返回分析结果。
 
-项目围绕大语言模型 Function Calling、Agent Loop、Planning、工具执行、上下文管理和 Agent 工程化等核心技术展开，旨在探索如何构建具备任务理解、任务规划、工具调用和异常处理能力的智能数据分析 Agent。
+项目围绕大语言模型 Function Calling、Agent Loop、Planning、工具执行、上下文管理和 Agent 工程化等核心技术展开，旨在探索如何构建具备任务理解、任务规划、工具调用、异常处理和运行监控能力的智能数据分析 Agent。
 
 ## 核心功能
 
@@ -40,6 +39,7 @@ DataPilot 是一个基于 Python、Pandas 和大语言模型构建的智能数�
 - **错误反馈机制**：将参数校验错误反馈给大语言模型，支持重新生成工具调用参数。
 - **自动重试机制**：支持工具参数校验失败后的自动重试，并设置最大重试次数，避免无限循环。
 - **工具异常捕获**：在工具执行边界捕获运行时异常，避免普通工具执行错误直接导致 Agent 意外中断。
+- **统一异常记录**：通过统一异常日志接口记录异常类型、错误信息、Trace ID 和完整异常堆栈。
 
 ### 5. 数据可视化
 
@@ -64,6 +64,7 @@ DataPilot 是一个基于 Python、Pandas 和大语言模型构建的智能数�
 - **语义检索（Semantic Retrieval）**：使用余弦相似度计算用户问题与知识块之间的语义相似度，返回 Top-K 相关知识。
 - **RAG 上下文增强**：将检索到的知识注入当前用户消息，为大语言模型提供相关背景信息。
 - **RAG 与 Agent 协作**：知识库问答与原有 Function Calling、Agent Loop 协同工作，支持结合知识库和实际数据分析工具完成任务。
+- **检索异常处理**：记录知识检索过程中的异常信息，并在检索失败时保留 Agent 后续处理流程。
 
 ### 8. MCP（Model Context Protocol）工具服务
 
@@ -99,6 +100,19 @@ DataPilot 是一个基于 Python、Pandas 和大语言模型构建的智能数�
 - **模型配置解耦**：通过环境变量配置模型名称和 API Base URL，避免在 `llm.py` 中硬编码模型参数。
 - **配置单元测试**：通过 pytest 测试正常配置、缺失配置、占位符和空白字符串等异常场景。
 
+### 11. 日志系统与异常处理
+
+- **日志文件轮转（Log Rotation）**：使用 Python `RotatingFileHandler` 管理日志文件，支持文件大小限制和历史日志备份，降低日志文件持续增长带来的管理问题。
+- **统一日志接口（Unified Logging）**：提供 `log_debug()`、`log_info()`、`log_warning()` 和 `log_error()`，统一不同模块的日志记录方式。
+- **统一异常记录（Exception Tracking）**：通过 `record_exception()` 记录异常发生时间、异常类型、错误信息、Trace ID 和扩展上下文。
+- **完整异常堆栈（Traceback Logging）**：记录异常完整 Traceback，帮助定位运行时错误。
+- **工具异常自动记录**：工具执行发生异常时自动写入异常日志，同时保留原有异常传播机制。
+- **Agent 生命周期日志**：记录 Agent 任务开始、成功完成等关键运行状态。
+- **RAG 与 LLM 异常日志**：记录知识检索和模型调用过程中的异常，方便定位不同模块的问题。
+- **结构化上下文信息**：通过额外日志字段记录模块来源、组件、工具名称和步骤编号等上下文信息。
+
+日志系统与 Agent Evaluation、Observability 模块协同工作，为 Agent 运行过程提供日志记录、异常追踪和问题排查能力。
+
 ## 技术栈
 
 | 技术 | 用途 |
@@ -124,7 +138,8 @@ DataPilot 是一个基于 Python、Pandas 和大语言模型构建的智能数�
 | LangGraph | 构建有状态 Agent 工作流，支持节点调度、条件路由、状态管理和失败处理 |
 | MCP Python SDK | 实现 MCP Server、MCP Client、工具注册、工具发现和 stdio 通信 |
 | MCP（Model Context Protocol） | 标准化 Agent 与外部工具之间的交互协议 |
-| Python Logging | Agent 运行日志与异常追踪 |
+| Python Logging | Agent 运行日志、日志轮转与异常追踪 |
+| RotatingFileHandler | 日志文件大小管理与历史日志轮转 |
 | JSON Logging | 结构化工具调用日志记录 |
 | UUID | 工具调用 Trace ID 生成 |
 | time.perf_counter | 工具执行耗时统计 |
@@ -148,8 +163,8 @@ DataPilot/
 ├── src/
 │   ├── __init__.py
 │   ├── config.py               # 环境变量与模型配置管理
-│   ├── agent.py
-│   ├── llm.py
+│   ├── agent.py                # Agent 主流程与运行日志
+│   ├── llm.py                  # 大语言模型调用与 Token 记录
 │   ├── planner.py
 │   ├── registry.py
 │   ├── session.py
@@ -158,7 +173,7 @@ DataPilot/
 │   ├── document_loader.py
 │   ├── rag.py
 │   ├── evaluation.py           # Agent 评估模块
-│   ├── observability.py        # Agent 可观测性模块
+│   ├── observability.py        # 可观测性、日志与异常追踪
 │   ├── langchain_practice.py
 │   ├── langgraph_practice.py
 │   ├── mcp_server.py
@@ -169,7 +184,7 @@ DataPilot/
 │   ├── test_agent_retry.py
 │   ├── test_document_loader.py
 │   ├── test_evaluation.py
-│   ├── test_observability.py
+│   ├── test_observability.py   # 日志、异常与可观测性测试
 │   ├── test_rag.py
 │   ├── test_validate_plan.py
 │   └── test_visualization.py
@@ -186,8 +201,8 @@ DataPilot/
 | 模块 | 主要职责 |
 |---|---|
 | `config.py` | 集中管理环境变量和模型配置，加载 `.env` 文件，并校验 API Key、模型名称和 API Base URL |
-| `agent.py` | Agent 主流程、工具调用处理、任务执行与对话编排，并通过统一工具执行入口接入可观测性监控 |
-| `llm.py` | 封装 DeepSeek 大模型调用接口，支持普通对话、Function Calling 和 Token 使用量记录 |
+| `agent.py` | Agent 主流程、工具调用处理、任务执行与对话编排，并通过统一工具执行入口接入可观测性监控和关键运行日志 |
+| `llm.py` | 封装 DeepSeek 大模型调用接口，支持普通对话、Function Calling、Token 使用量记录和模型异常日志 |
 | `planner.py` | 生成任务计划、校验计划结构和执行条件 |
 | `registry.py` | 注册工具函数、管理工具描述、参数配置和 Function Calling Schema |
 | `session.py` | 管理当前会话的对话历史和 DataFrame 状态 |
@@ -196,7 +211,7 @@ DataPilot/
 | `document_loader.py` | 加载本地知识库文档，并按照章节、段落和文本长度进行切分 |
 | `rag.py` | 组织知识库加载、文本切分和 Top-K 语义检索流程 |
 | `evaluation.py` | 加载评估数据集，评估工具选择、参数匹配和执行状态，计算评估指标并生成 JSON 报告 |
-| `observability.py` | 记录工具调用日志、Trace ID、执行耗时、异常信息和模型 Token 使用量 |
+| `observability.py` | 记录工具调用日志、Trace ID、执行耗时、异常信息和模型 Token 使用量，提供统一日志接口、异常追踪和日志轮转 |
 | `langchain_practice.py` | 独立练习 LangChain Prompt Template、Output Parser、LCEL，并通过 ChatOpenAI 接入 DeepSeek |
 | `langgraph_practice.py` | 独立练习 LangGraph StateGraph、状态管理、节点调度、条件路由、Reducer、异常处理和 RetryPolicy，并集成 DataPilot Planner 与 Executor |
 | `mcp_server.py` | 创建 MCP Server，注册 CSV 读取、平均值计算和缺失值统计工具，并通过 stdio 提供服务 |
@@ -311,6 +326,12 @@ python -m pytest tests/test_agent_retry.py -v
 python -m pytest tests/test_config.py -v
 ```
 
+日志与可观测性测试：
+
+```powershell
+python -m pytest tests/test_observability.py -v
+```
+
 ### 4. 测试覆盖范围
 
 | 测试文件 | 测试内容 |
@@ -322,7 +343,7 @@ python -m pytest tests/test_config.py -v
 | `test_document_loader.py` | 文档加载、章节识别、段落切分和长文本切分 |
 | `test_rag.py` | 知识库加载、语义检索和 RAG Agent 集成测试 |
 | `test_evaluation.py` | 评估数据集加载、工具选择准确率、参数准确率、任务成功状态和评估指标计算 |
-| `test_observability.py` | Trace ID 生成、工具调用日志、执行耗时、异常记录、工具调用历史和 Token Usage |
+| `test_observability.py` | Trace ID 生成、工具调用日志、执行耗时、异常记录、工具调用历史、Token Usage、日志轮转和统一日志接口 |
 
 当前项目已建立覆盖 Agent 核心功能、RAG、配置管理、评估和可观测性模块的自动化测试体系。
 
@@ -380,7 +401,10 @@ Executor 按步骤执行任务
 - **配置集中管理**：使用环境变量管理模型配置，将 API Key 与业务代码分离。
 - **密钥安全管理**：通过 `.env` 和 `.gitignore` 避免将真实 API Key 提交到代码仓库。
 - **配置校验**：在模型客户端初始化前检查必要配置，尽早发现环境配置问题。
-- **异常处理**：在工具执行环节捕获运行时异常，并向 Agent 返回失败状态。
+- **异常处理**：在工具执行环节捕获运行时异常，并向 Agent 返回失败状态，同时通过统一异常接口记录异常信息。
+- **统一日志管理**：使用 Python Logging 提供统一日志接口，并通过日志轮转机制管理日志文件。
+- **异常追踪**：记录异常类型、错误信息、Trace ID 和完整 Traceback，帮助定位运行时问题。
+- **运行监控**：记录工具执行耗时、工具调用状态和模型 Token 使用情况。
 - **参数验证**：在执行工具之前校验模型生成的参数，降低错误调用风险。
 - **自动化测试**：使用 pytest 验证核心功能，减少代码调整带来的回归问题。
 - **Git 版本管理**：通过 Git 和 GitHub 管理项目代码及开发过程。

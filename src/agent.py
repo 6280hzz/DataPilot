@@ -1,7 +1,12 @@
 
 import json
 import src.session as session
-from src.observability import observe_tool
+from src.observability import (
+    observe_tool,
+    log_info,
+    log_warning,
+    log_error,
+)
 
 from src.registry import (
     TOOLS,
@@ -47,9 +52,16 @@ def execute_plan(plan):
     is_valid, error_message = validate_plan(plan)
 
     if not is_valid:
+        log_warning(
+            f"Agent 计划校验失败：{error_message}",
+            extra={
+                "source_module": "agent",
+                "component": "planner",
+            },
+        )
+
         print(f"[Executor] 计划校验失败：{error_message}")
         return None
-
     # 2. 保存每一步的执行结果
     step_results = {}
 
@@ -132,6 +144,16 @@ def execute_plan(plan):
         result = run_tool(tool_name, *tool_args)
 
         if result is None:
+            log_warning(
+                f"Agent 第 {step_number} 步执行失败",
+                extra={
+                    "source_module": "agent",
+                    "component": "executor",
+                    "step": step_number,
+                    "tool_name": tool_name,
+                },
+            )
+
             print(f"[Executor] 第 {step_number} 步执行失败，停止任务。")
             return None
 
@@ -338,6 +360,7 @@ def handle_tool_call(tool_call, df, user_message):
 
 def run_agent(user_message):
     """运行 Agent,支持连续对话和工具调用。"""
+    log_info("Agent 任务开始")
 
 
     # 确保系统提示词只添加一次
@@ -357,6 +380,15 @@ def run_agent(user_message):
         )
 
     except Exception as e:
+        log_warning(
+            f"RAG 知识检索失败：{type(e).__name__}: {e}",
+            extra={
+                "source_module": "agent",
+                "component": "rag",
+                "exception_type": type(e).__name__,
+            },
+        )
+
         print(f"[RAG] 知识检索失败：{e}")
         knowledge_results = []
 
@@ -399,6 +431,8 @@ def run_agent(user_message):
         message = chat(messages, tools=FUNCTION_SCHEMAS)
 
         if message is None:
+            log_error("Agent 收到模型调用失败结果")
+
             return "模型调用失败，请检查 API 配置或网络。"
 
         # 3. 如果模型不再请求工具，保存最终回答
@@ -406,6 +440,7 @@ def run_agent(user_message):
             session.conversation_history.append(
                 {"role": "assistant", "content": message.content}
             )
+            log_info("Agent 任务成功完成")
             return message.content
 
         # 4. 保存模型的工具调用请求
