@@ -1,6 +1,8 @@
-
 import json
+import asyncio
+
 import src.session as session
+from src.mcp_adapter import MCPAdapter
 from src.observability import (
     observe_tool,
     log_info,
@@ -353,13 +355,103 @@ def handle_tool_call(tool_call, df, user_message):
         return None, df
 
 
+async def handle_mcp_tool_call(tool_call, adapter):
+    """执行 MCP 工具并构造标准工具响应消息。"""
+
+    tool_name = tool_call.function.name
+    arguments = json.loads(tool_call.function.arguments)
+    tool_call_id = tool_call.id
+
+    log_info(
+        f"开始调用 MCP 工具：{tool_name}",
+        extra={
+            "source_module": "agent",
+            "tool_name": tool_name,
+        },
+    )
+
+    try:
+        result = await adapter.call_tool(
+            tool_name,
+            arguments,
+        )
+
+        content = str(result)
+
+    except Exception as e:
+        log_error(
+            f"MCP 工具执行失败：{type(e).__name__}: {e}",
+            extra={
+                "source_module": "agent",
+                "tool_name": tool_name,
+                "exception_type": type(e).__name__,
+            },
+        )
+
+        content = f"MCP 工具执行失败：{type(e).__name__}: {e}"
+
+    return {
+        "role": "tool",
+        "tool_call_id": tool_call_id,
+        "content": content,
+    }
+
+
 
 # ==============================
 # 8. Agent 主循环
 # ==============================
 
 def run_agent(user_message):
-    """运行 Agent,支持连续对话和工具调用。"""
+    """同步入口：运行 Agent。"""
+    return asyncio.run(run_agent_async(user_message))
+
+
+async def run_agent_async(user_message):
+    """异步执行入口：管理 MCP 连接生命周期。"""
+
+    adapter = MCPAdapter()
+
+    try:
+        try:
+            await adapter.connect()
+
+            log_info(
+                "MCP Server 连接成功",
+                extra={
+                    "source_module": "agent",
+                    "component": "mcp",
+                },
+            )
+
+        except Exception as e:
+            log_warning(
+                f"MCP 连接失败，将仅使用本地工具：{type(e).__name__}: {e}",
+                extra={
+                    "source_module": "agent",
+                    "component": "mcp",
+                    "exception_type": type(e).__name__,
+                },
+            )
+
+        return await _run_agent_loop(user_message, adapter)
+
+    except Exception as e:
+        log_error(
+            f"Agent 执行异常：{type(e).__name__}: {e}",
+            extra={
+                "source_module": "agent",
+                "exception_type": type(e).__name__,
+            },
+        )
+        return f"Agent 执行失败：{e}"
+
+    finally:
+        await adapter.disconnect()
+
+
+async def _run_agent_loop(user_message, adapter):
+    """Agent 主循环：执行规划、模型调用和工具路由。"""
     log_info("Agent 任务开始")
 
 
@@ -418,6 +510,14 @@ def run_agent(user_message):
     )
 
     messages = session.conversation_history
+    # 合并本地 Python 工具和 MCP Server 工具
+    function_schemas = (
+        FUNCTION_SCHEMAS
+        + adapter.get_function_schemas()
+    )
+    mcp_tool_names = {
+    tool.name for tool in adapter.tools
+    }
 
     # 2. 获取当前会话的数据
     df = session.current_df
@@ -428,7 +528,7 @@ def run_agent(user_message):
     for _ in range(max_iterations):
         from src.llm import chat
 
-        message = chat(messages, tools=FUNCTION_SCHEMAS)
+        message = chat(messages, tools=function_schemas)
 
         if message is None:
             log_error("Agent 收到模型调用失败结果")
@@ -454,17 +554,49 @@ def run_agent(user_message):
             )
 
         # 5. 执行模型请求的工具
-                # 5. 执行模型请求的工具
+
         for tool_call in message.tool_calls:
-            tool_message, df = handle_tool_call(
-                tool_call, df, user_message
-            )
+            tool_name = tool_call.function.name
+
+            # 根据工具名称选择执行通道
+            if tool_name in TOOLS:
+                # 执行本地 Python 工具
+                tool_message, df = handle_tool_call(
+                    tool_call,
+                    df,
+                    user_message,
+                )
+
+            elif tool_name in mcp_tool_names:
+                # 执行已发现的 MCP Server 工具
+                tool_message = await handle_mcp_tool_call(
+                    tool_call,
+                    adapter,
+                )
+
+            else:
+                # 拦截未注册或不可用的工具
+                log_warning(
+                    f"Agent 收到未知工具调用：{tool_name}",
+                    extra={
+                        "source_module": "agent",
+                        "tool_name": tool_name,
+                    },
+                )
+
+                tool_message = {
+                    "role": "tool",
+                    "tool_call_id": tool_call.id,
+                    "content": (
+                        f"工具 {tool_name} 不存在或当前不可用，"
+                        "请重新选择已注册的工具。"
+                    ),
+                }
 
             if tool_message is None:
                 return "工具执行失败，请检查工具参数或数据。"
-
-            # 立即保存工具执行结果
             messages.append(tool_message)
+
 
             print(
                 f"[Debug] 已添加工具响应："

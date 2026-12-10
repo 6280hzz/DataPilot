@@ -1,0 +1,36 @@
+
+# Python virtual environments
+.venv/
+venv/
+env/
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Python cache
+__pycache__/
+*.py[codz]
+*$py.class
+
+# Test and tool caches
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# IDE and Git
+.vscode/
+.git/
+.gitignore
+
+# Logs and generated reports
+reports/*.log
+reports/*.png
+reports/evaluation_report.json
+
+# Temporary files
+*.tmp
+*.bak

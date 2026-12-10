@@ -4,7 +4,7 @@
 
 DataPilot 是一个基于 Python、Pandas 和大语言模型构建的智能数据分析 Agent。用户可以通过自然语言提出数据分析需求，Agent 自动理解任务、规划执行步骤，并调用相应的数据分析工具，完成 CSV 数据读取、数据结构分析、缺失值统计、数值计算、条件筛选和数据可视化等任务，最终返回分析结果。
 
-项目围绕大语言模型 Function Calling、Agent Loop、Planning、工具执行、上下文管理和 Agent 工程化等核心技术展开，旨在探索如何构建具备任务理解、任务规划、工具调用、异常处理和运行监控能力的智能数据分析 Agent。
+项目围绕大语言模型 Function Calling、Agent Loop、Planning、工具执行、上下文管理、RAG、MCP 和 Agent 工程化等核心技术展开，探索如何构建具备任务理解、任务规划、工具调用和异常处理能力的智能数据分析 Agent。
 
 ## 核心功能
 
@@ -39,11 +39,10 @@ DataPilot 是一个基于 Python、Pandas 和大语言模型构建的智能数�
 - **错误反馈机制**：将参数校验错误反馈给大语言模型，支持重新生成工具调用参数。
 - **自动重试机制**：支持工具参数校验失败后的自动重试，并设置最大重试次数，避免无限循环。
 - **工具异常捕获**：在工具执行边界捕获运行时异常，避免普通工具执行错误直接导致 Agent 意外中断。
-- **统一异常记录**：通过统一异常日志接口记录异常类型、错误信息、Trace ID 和完整异常堆栈。
 
 ### 5. 数据可视化
 
-- **柱状图（Bar Chart）**：根据指定列生成柱状图，直观展示不同类别的数据差异。
+- **柱状图（Bar Chart）**：根据指定列生成柱状图，展示不同类别的数据差异。
 - **折线图（Line Chart）**：根据指定列生成折线图，展示数据变化趋势。
 - **散点图（Scatter Chart）**：根据指定列生成散点图，观察两个数值变量之间的分布关系。
 - **图片自动保存**：支持将生成的图表保存为 PNG 文件，默认存放在 `reports/` 目录。
@@ -60,21 +59,22 @@ DataPilot 是一个基于 Python、Pandas 和大语言模型构建的智能数�
 
 - **文档加载（Document Loading）**：支持读取本地 TXT 知识库文件。
 - **文本切分（Chunking）**：按照章节和段落优先切分文档，将长文本拆分为适合语义检索的文本块。
-- **文本向量化（Embedding）**：使用 SentenceTransformer 和 `BAAI/bge-small-zh-v1.5` 中文向量模型，将文本转换为 512 维向量。
+- **文本向量化（Embedding）**：使用 Sentence Transformers 和 `BAAI/bge-small-zh-v1.5` 中文向量模型，将文本转换为 512 维向量。
 - **语义检索（Semantic Retrieval）**：使用余弦相似度计算用户问题与知识块之间的语义相似度，返回 Top-K 相关知识。
 - **RAG 上下文增强**：将检索到的知识注入当前用户消息，为大语言模型提供相关背景信息。
-- **RAG 与 Agent 协作**：知识库问答与原有 Function Calling、Agent Loop 协同工作，支持结合知识库和实际数据分析工具完成任务。
-- **检索异常处理**：记录知识检索过程中的异常信息，并在检索失败时保留 Agent 后续处理流程。
+- **RAG 与 Agent 协作**：RAG 检索流程已接入主 Agent，与原有 Function Calling 和 Agent Loop 协同工作。
 
 ### 8. MCP（Model Context Protocol）工具服务
 
 - **MCP Server**：基于 MCP Python SDK 创建 DataPilot MCP Server，对外提供标准化的数据分析工具接口。
 - **工具注册（Tool Registration）**：通过 `@mcp.tool()` 注册 CSV 读取、平均值计算和缺失值统计工具。
-- **工具发现（Tool Discovery）**：MCP Client 连接 Server 后，可以自动发现服务端提供的工具及其描述。
+- **工具发现（Tool Discovery）**：MCP Client 连接 Server 后，自动发现服务端提供的工具及其描述。
 - **工具调用（Tool Calling）**：通过 MCP Client 调用远程工具，实现 CSV 文件读取、指定列平均值计算和缺失值统计。
 - **标准输入输出通信（stdio Transport）**：通过 stdio 实现 MCP Client 与 MCP Server 之间的进程通信。
-- **异常处理**：验证未加载数据、文件不存在和列名不存在等异常场景，保证工具调用过程稳定。
-- **客户端与服务端分离**：将 MCP Server 和 MCP Client 独立实现，使 DataPilot 的数据分析能力能够通过标准协议向外部 Agent 提供。
+- **MCP Adapter**：将 MCP 工具描述转换为 Agent 可使用的 Function Calling Schema。
+- **双通道路由**：Agent 同时支持本地工具和 MCP 工具，并根据工具名称将调用请求路由到对应执行入口。
+- **异常处理与资源清理**：覆盖连接失败降级、工具调用异常和 Client 断开连接后的状态清理。
+- **客户端与服务端分离**：将 MCP Server、MCP Client 和 Adapter 独立实现，使数据分析能力能够通过标准协议对外提供。
 
 ### 9. Agent Evaluation 与 Observability
 
@@ -82,9 +82,9 @@ DataPilot 是一个基于 Python、Pandas 和大语言模型构建的智能数�
 - **工具选择准确率（Tool Selection Accuracy）**：比较 Agent 实际调用的工具与预期工具，评估工具选择是否正确。
 - **参数准确率（Parameter Accuracy）**：比较实际工具参数与标准参数，检查工具调用参数的正确性。
 - **任务成功率（Task Success Rate）**：根据预期执行状态和实际工具执行状态，统计任务执行状态符合预期的比例。
-- **工具执行成功率（Execution Success Rate）**：统计所有被记录的工具调用中成功执行的比例。
-- **工具调用监控（Tool Call Observability）**：通过装饰器自动记录工具名称、执行参数、执行耗时、成功状态和异常信息。
-- **Trace ID**：为每次工具调用生成唯一标识，便于定位和追踪单次工具执行。
+- **工具执行成功率（Execution Success Rate）**：统计被记录的工具调用中成功执行的比例。
+- **工具调用监控（Tool Call Observability）**：通过统一监控机制记录工具名称、执行参数、执行耗时、成功状态和异常信息。
+- **Trace ID**：为工具调用生成唯一标识，便于定位和追踪执行过程。
 - **Latency Tracking**：使用 `time.perf_counter()` 记录工具执行耗时。
 - **Token Usage Tracking**：记录大语言模型调用的输入 Token、输出 Token 和总 Token 数量。
 - **结构化日志（Structured Logging）**：使用 JSON 格式记录工具调用和模型 Token 使用情况，日志保存在 `reports/agent.log`。
@@ -96,22 +96,19 @@ DataPilot 是一个基于 Python、Pandas 和大语言模型构建的智能数�
 - **环境变量加载**：使用 `python-dotenv` 从项目根目录的 `.env` 文件加载配置。
 - **API Key 安全管理**：将真实 API Key 保存在本地 `.env` 文件中，并通过 `.gitignore` 防止密钥文件被提交到 GitHub。
 - **示例配置文件**：提供 `.env.example`，方便开发者了解项目所需的环境变量。
-- **配置校验（Configuration Validation）**：在模型客户端初始化前检查 API Key、模型名称和 API 地址，避免缺少配置时执行模型调用。
+- **配置校验（Configuration Validation）**：在模型客户端初始化前检查 API Key、模型名称和 API 地址。
 - **模型配置解耦**：通过环境变量配置模型名称和 API Base URL，避免在 `llm.py` 中硬编码模型参数。
 - **配置单元测试**：通过 pytest 测试正常配置、缺失配置、占位符和空白字符串等异常场景。
 
-### 11. 日志系统与异常处理
+### 11. Docker 容器化部署
 
-- **日志文件轮转（Log Rotation）**：使用 Python `RotatingFileHandler` 管理日志文件，支持文件大小限制和历史日志备份，降低日志文件持续增长带来的管理问题。
-- **统一日志接口（Unified Logging）**：提供 `log_debug()`、`log_info()`、`log_warning()` 和 `log_error()`，统一不同模块的日志记录方式。
-- **统一异常记录（Exception Tracking）**：通过 `record_exception()` 记录异常发生时间、异常类型、错误信息、Trace ID 和扩展上下文。
-- **完整异常堆栈（Traceback Logging）**：记录异常完整 Traceback，帮助定位运行时错误。
-- **工具异常自动记录**：工具执行发生异常时自动写入异常日志，同时保留原有异常传播机制。
-- **Agent 生命周期日志**：记录 Agent 任务开始、成功完成等关键运行状态。
-- **RAG 与 LLM 异常日志**：记录知识检索和模型调用过程中的异常，方便定位不同模块的问题。
-- **结构化上下文信息**：通过额外日志字段记录模块来源、组件、工具名称和步骤编号等上下文信息。
-
-日志系统与 Agent Evaluation、Observability 模块协同工作，为 Agent 运行过程提供日志记录、异常追踪和问题排查能力。
+- **Docker 镜像**：基于 `python:3.11-slim` 构建项目运行环境。
+- **CPU-only PyTorch**：通过 `constraints.txt` 将 PyTorch 约束为 CPU 版本，避免安装不必要的 CUDA 依赖。
+- **依赖检查**：镜像构建过程中执行依赖安装与检查。
+- **环境变量注入**：通过 `--env-file .env` 向容器注入模型 API 配置。
+- **模型缓存持久化**：使用 Docker Volume 保存 Sentence Transformers 模型缓存，避免容器重建后重复下载。
+- **报告目录持久化**：使用 Docker Volume 保存运行日志和评估报告。
+- **构建上下文管理**：通过 `.dockerignore` 排除虚拟环境、敏感配置和不必要的本地文件。
 
 ## 技术栈
 
@@ -120,7 +117,6 @@ DataPilot 是一个基于 Python、Pandas 和大语言模型构建的智能数�
 | Python | 核心开发语言 |
 | Pandas | CSV 数据处理与分析 |
 | Matplotlib | 数据可视化与图表生成 |
-| NumPy | 数值计算支持 |
 | OpenAI Python SDK | 大语言模型接口调用 |
 | DeepSeek API | 提供大语言模型能力 |
 | Function Calling | 模型与 Python 工具交互 |
@@ -131,21 +127,24 @@ DataPilot 是一个基于 Python、Pandas 和大语言模型构建的智能数�
 | pytest | 自动化测试 |
 | Git / GitHub | 版本控制与项目管理 |
 | Sentence Transformers | 中文文本向量化与语义 Embedding |
-| scikit-learn | 使用余弦相似度计算文本向量相似度 |
-| LangChain | 大语言模型应用开发框架 |
-| LangChain Core | Prompt Template、Output Parser 和 LCEL 链式调用 |
-| LangChain OpenAI | 通过 OpenAI 兼容接口连接 DeepSeek 模型 |
-| LangGraph | 构建有状态 Agent 工作流，支持节点调度、条件路由、状态管理和失败处理 |
-| MCP Python SDK | 实现 MCP Server、MCP Client、工具注册、工具发现和 stdio 通信 |
+| BAAI/bge-small-zh-v1.5 | 中文文本 Embedding 模型 |
+| scikit-learn | 余弦相似度计算 |
+| LangChain | 独立实践模块：Prompt Template、Output Parser、LCEL |
+| LangChain Core | 独立实践模块：Prompt Template、Output Parser 和 LCEL 链式调用 |
+| LangChain OpenAI | 独立实践模块：通过 OpenAI 兼容接口连接 DeepSeek |
+| LangGraph | 独立实践模块：StateGraph、节点调度、条件路由和状态管理 |
+| MCP Python SDK | MCP Server、MCP Client、工具注册、工具发现和 stdio 通信 |
 | MCP（Model Context Protocol） | 标准化 Agent 与外部工具之间的交互协议 |
-| Python Logging | Agent 运行日志、日志轮转与异常追踪 |
-| RotatingFileHandler | 日志文件大小管理与历史日志轮转 |
+| Docker | 项目容器化构建与部署 |
+| Python Logging | Agent 运行日志与异常追踪 |
 | JSON Logging | 结构化工具调用日志记录 |
 | UUID | 工具调用 Trace ID 生成 |
 | time.perf_counter | 工具执行耗时统计 |
 | Agent Evaluation | Agent 工具选择、参数和执行状态评估 |
 | Observability | 工具调用监控、异常记录和 Token Usage 统计 |
 | python-dotenv | 从 `.env` 文件加载环境变量 |
+
+说明：LangChain 和 LangGraph 在本项目中作为独立实践模块，不属于主 Agent 默认运行流程的必需依赖。
 
 ## 项目结构
 
@@ -154,17 +153,17 @@ DataPilot/
 ├── data/
 │   ├── sample.csv
 │   ├── students.csv
-│   ├── knowledge_base.txt       # RAG 知识库
-│   └── evaluation_cases.json   # Agent 评估数据集
-├── reports/
-│   ├── agent.log               # Agent 运行日志
-│   ├── evaluation_report.json  # 评估结果报告
-│   └── *.png                   # 数据分析图表
+│   ├── knowledge_base.txt
+│   └── evaluation_cases.json
+├── reports/                     # 运行时生成的日志、报告和图表
+│   ├── agent.log
+│   ├── evaluation_report.json
+│   └── *.png
 ├── src/
 │   ├── __init__.py
-│   ├── config.py               # 环境变量与模型配置管理
-│   ├── agent.py                # Agent 主流程与运行日志
-│   ├── llm.py                  # 大语言模型调用与 Token 记录
+│   ├── config.py
+│   ├── agent.py
+│   ├── llm.py
 │   ├── planner.py
 │   ├── registry.py
 │   ├── session.py
@@ -172,50 +171,60 @@ DataPilot/
 │   ├── embedding.py
 │   ├── document_loader.py
 │   ├── rag.py
-│   ├── evaluation.py           # Agent 评估模块
-│   ├── observability.py        # 可观测性、日志与异常追踪
+│   ├── evaluation.py
+│   ├── observability.py
 │   ├── langchain_practice.py
 │   ├── langgraph_practice.py
 │   ├── mcp_server.py
 │   ├── mcp_client.py
+│   ├── mcp_adapter.py
 │   └── mcp_error_test.py
 ├── tests/
-│   ├── test_config.py          # 配置管理与环境变量校验测试
+│   ├── test_config.py
 │   ├── test_agent_retry.py
 │   ├── test_document_loader.py
 │   ├── test_evaluation.py
-│   ├── test_observability.py   # 日志、异常与可观测性测试
+│   ├── test_observability.py
 │   ├── test_rag.py
 │   ├── test_validate_plan.py
-│   └── test_visualization.py
+│   ├── test_visualization.py
+│   ├── test_mcp_adapter.py
+│   └── test_mcp_integration.py
+├── .dockerignore
 ├── .env.example
 ├── .gitignore
+├── Dockerfile
+├── LICENSE
+├── constraints.txt
 ├── pytest.ini
 ├── requirements.txt
 ├── requirements-dev.txt
 └── README.md
 ```
 
+`reports/` 中的日志、评估报告和图表由程序运行时生成，不要求这些文件全部预先存在于仓库中。
+
 ## 模块职责
 
 | 模块 | 主要职责 |
 |---|---|
 | `config.py` | 集中管理环境变量和模型配置，加载 `.env` 文件，并校验 API Key、模型名称和 API Base URL |
-| `agent.py` | Agent 主流程、工具调用处理、任务执行与对话编排，并通过统一工具执行入口接入可观测性监控和关键运行日志 |
-| `llm.py` | 封装 DeepSeek 大模型调用接口，支持普通对话、Function Calling、Token 使用量记录和模型异常日志 |
+| `agent.py` | Agent 主流程、工具调用处理、任务执行与对话编排，并通过统一工具执行入口接入可观测性监控 |
+| `llm.py` | 封装 DeepSeek 大模型调用接口，支持普通对话、Function Calling 和 Token 使用量记录 |
 | `planner.py` | 生成任务计划、校验计划结构和执行条件 |
-| `registry.py` | 注册工具函数、管理工具描述、参数配置和 Function Calling Schema |
+| `registry.py` | 注册本地工具函数、管理工具描述、参数配置和 Function Calling Schema |
 | `session.py` | 管理当前会话的对话历史和 DataFrame 状态 |
 | `tools.py` | 实现 CSV 读取、数据分析、条件筛选和数据可视化工具 |
 | `embedding.py` | 使用 SentenceTransformer 将文本转换为向量，并通过余弦相似度实现语义检索 |
 | `document_loader.py` | 加载本地知识库文档，并按照章节、段落和文本长度进行切分 |
 | `rag.py` | 组织知识库加载、文本切分和 Top-K 语义检索流程 |
 | `evaluation.py` | 加载评估数据集，评估工具选择、参数匹配和执行状态，计算评估指标并生成 JSON 报告 |
-| `observability.py` | 记录工具调用日志、Trace ID、执行耗时、异常信息和模型 Token 使用量，提供统一日志接口、异常追踪和日志轮转 |
+| `observability.py` | 记录工具调用日志、Trace ID、执行耗时、异常信息和模型 Token 使用量 |
 | `langchain_practice.py` | 独立练习 LangChain Prompt Template、Output Parser、LCEL，并通过 ChatOpenAI 接入 DeepSeek |
 | `langgraph_practice.py` | 独立练习 LangGraph StateGraph、状态管理、节点调度、条件路由、Reducer、异常处理和 RetryPolicy，并集成 DataPilot Planner 与 Executor |
 | `mcp_server.py` | 创建 MCP Server，注册 CSV 读取、平均值计算和缺失值统计工具，并通过 stdio 提供服务 |
 | `mcp_client.py` | 创建 MCP Client，连接 MCP Server、发现工具并调用数据分析工具 |
+| `mcp_adapter.py` | 将 MCP 工具转换为 Agent 可使用的 Function Calling Schema，并负责 MCP 工具调用路由和连接生命周期管理 |
 | `mcp_error_test.py` | 独立验证 MCP 工具在未加载数据、文件不存在和列名不存在时的异常处理能力 |
 
 ## 安装与运行
@@ -246,13 +255,13 @@ python -m venv .venv
 安装运行依赖：
 
 ```powershell
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
 ```
 
 安装开发和测试依赖：
 
 ```powershell
-pip install -r requirements-dev.txt
+python -m pip install -r requirements-dev.txt
 ```
 
 ### 4. 配置环境变量
@@ -296,15 +305,101 @@ DEEPSEEK_BASE_URL=https://api.deepseek.com
 
 项目提供的测试数据可用于验证数据读取、筛选、统计和可视化功能。
 
+### 6. 启动 Agent
+
+在项目根目录下运行：
+
+```powershell
+python -m src.agent
+```
+
+根据终端提示输入自然语言数据分析需求。
+
+## Docker 部署
+
+项目提供 Dockerfile，使用 Python 3.11-slim 构建容器运行环境，并通过 CPU-only PyTorch 降低不必要的 GPU 依赖。
+
+### 1. 构建 Docker 镜像
+
+确保 Docker Desktop 已启动，在项目根目录执行：
+
+```powershell
+docker build -t datapilot:latest .
+```
+
+### 2. 配置环境变量
+
+Docker 运行时通过 `--env-file .env` 注入模型 API 配置。
+
+请确保项目根目录存在有效的 `.env` 文件，不要将真实 API Key 写入 Dockerfile 或提交到 GitHub。
+
+### 3. 运行容器
+
+项目使用 Docker Volume 保存模型缓存和运行报告，避免容器重建后丢失相关数据。
+
+```powershell
+docker volume create datapilot-model-cache
+docker volume create datapilot-reports
+```
+
+运行容器：
+
+```powershell
+docker run -it --rm `
+  --env-file .env `
+  -v datapilot-model-cache:/app/.cache `
+  -v datapilot-reports:/app/reports `
+  -v "${PWD}/data:/app/data" `
+  datapilot:latest
+```
+
+### 4. Docker 部署说明
+
+- **CPU-only 环境**：通过 `constraints.txt` 约束 PyTorch 使用 CPU 版本，不依赖 CUDA。
+- **模型缓存**：模型文件保存在 `datapilot-model-cache` Volume 中，避免重复下载。
+- **运行报告**：日志和评估报告保存在 `datapilot-reports` Volume 中。
+- **数据目录**：通过目录挂载向容器提供 CSV 数据文件。
+- **环境变量**：通过 `--env-file .env` 注入 API Key 和模型配置。
+- **构建上下文**：`.dockerignore` 排除 `.env`、虚拟环境、缓存等不必要文件，避免敏感配置进入构建上下文。
+
+查看 Docker Volume：
+
+```powershell
+docker volume ls
+```
+
+停止容器后，使用 `--rm` 启动的容器会自动删除，但 Docker Volume 中的数据仍然保留。
+
+如需删除持久化数据，可在确认不再需要后执行：
+
+```powershell
+docker volume rm datapilot-model-cache datapilot-reports
+```
+
+**安全注意事项：**
+
+- 不要将 `.env` 复制到 Docker 镜像中。
+- 不要将真实 API Key 提交到 GitHub。
+- `.dockerignore` 已排除 `.env` 等敏感配置文件。
+- 删除 Docker Volume 会同时删除其中保存的模型缓存和运行报告。
+
 ## 自动化测试
 
-项目使用 pytest 构建自动化测试体系，对任务规划、计划执行、工具调用、参数校验、重试机制、数据可视化、配置管理、RAG、评估和可观测性等功能进行测试。
+项目使用 pytest 构建自动化测试体系，对任务规划、计划执行、工具调用、参数校验、重试机制、数据可视化、配置管理、RAG、MCP、评估和可观测性等功能进行测试。
 
 ### 1. 运行全部测试
 
 ```powershell
 python -m pytest -v
 ```
+
+最近一次全量测试结果：
+
+```text
+78 passed
+```
+
+该结果对应当前项目的 78 条自动化测试用例。
 
 ### 2. 查看测试收集情况
 
@@ -320,16 +415,10 @@ python -m pytest --collect-only -q
 python -m pytest tests/test_agent_retry.py -v
 ```
 
-配置管理测试：
+MCP Adapter 和集成测试：
 
 ```powershell
-python -m pytest tests/test_config.py -v
-```
-
-日志与可观测性测试：
-
-```powershell
-python -m pytest tests/test_observability.py -v
+python -m pytest tests/test_mcp_adapter.py tests/test_mcp_integration.py -v
 ```
 
 ### 4. 测试覆盖范围
@@ -343,15 +432,27 @@ python -m pytest tests/test_observability.py -v
 | `test_document_loader.py` | 文档加载、章节识别、段落切分和长文本切分 |
 | `test_rag.py` | 知识库加载、语义检索和 RAG Agent 集成测试 |
 | `test_evaluation.py` | 评估数据集加载、工具选择准确率、参数准确率、任务成功状态和评估指标计算 |
-| `test_observability.py` | Trace ID 生成、工具调用日志、执行耗时、异常记录、工具调用历史、Token Usage、日志轮转和统一日志接口 |
+| `test_observability.py` | Trace ID 生成、工具调用日志、执行耗时、异常记录、工具调用历史和 Token Usage |
+| `test_mcp_adapter.py` | MCP 工具路由、连接失败降级、Client 生命周期与异常清理 |
+| `test_mcp_integration.py` | MCP 与 Agent 双通道路由集成测试 |
 
-当前项目已建立覆盖 Agent 核心功能、RAG、配置管理、评估和可观测性模块的自动化测试体系。
+## MCP 集成验证
 
-最近一次全量测试结果以实际执行的 pytest 输出为准。
+DataPilot 将本地工具和 MCP 工具整合到 Agent 的统一工具调用流程中。
+
+- 本地工具：通过本地工具注册机制提供 Function Calling Schema。
+- MCP 工具：由 MCP Client 连接 MCP Server，发现远程工具，再由 MCP Adapter 转换为 Function Calling Schema。
+- 工具路由：Agent 根据工具名称区分本地工具和 MCP 工具，并交给对应执行入口处理。
+- 连接降级：MCP 连接失败时，保留本地工具调用能力。
+- 生命周期管理：在调用结束后释放 MCP Client 相关资源，避免连接状态残留。
+
+当前 Agent 合并本地工具与 MCP 工具 Schema，共提供 **12 个可调用的 Function Calling Schema**，其中包含 9 个本地工具和 3 个 MCP 工具。
+
+MCP 集成验证覆盖工具发现、工具调用、路由、连接失败降级和断开连接后的状态清理。
 
 ## Agent 工作流程
 
-DataPilot 主要包含两种工作模式：
+DataPilot 主要包含 Function Calling 和 Planning + Execution 两种工作模式，同时支持将 MCP 工具接入 Agent 的工具调用流程。
 
 ### 1. Function Calling 模式
 
@@ -360,11 +461,15 @@ DataPilot 主要包含两种工作模式：
         ↓
 Agent 接收用户消息
         ↓
+RAG 检索相关知识并增强上下文（如适用）
+        ↓
 LLM 理解需求并选择工具
         ↓
 Agent 解析工具名称和参数
         ↓
 参数校验与工具参数组装
+        ↓
+根据工具名称选择本地或 MCP 执行入口
         ↓
 执行 Python 数据分析工具
         ↓
@@ -397,16 +502,16 @@ Executor 按步骤执行任务
 
 - **模块化架构**：将 Agent 主流程、任务规划、工具注册、会话状态、模型调用、配置管理和业务工具拆分为独立模块。
 - **模块职责划分**：减少不同业务职责之间的耦合，提高代码可维护性。
-- **工具注册机制**：集中管理工具函数及其调用 Schema，方便后续扩展新工具。
+- **工具注册机制**：集中管理本地工具函数及其调用 Schema，方便后续扩展新工具。
+- **MCP 工具适配**：通过 MCP Adapter 将外部工具转换为统一的 Function Calling Schema。
 - **配置集中管理**：使用环境变量管理模型配置，将 API Key 与业务代码分离。
-- **密钥安全管理**：通过 `.env` 和 `.gitignore` 避免将真实 API Key 提交到代码仓库。
+- **密钥安全管理**：通过 `.env`、`.gitignore` 和 `.dockerignore` 避免将真实 API Key 提交到代码仓库或打包进镜像。
 - **配置校验**：在模型客户端初始化前检查必要配置，尽早发现环境配置问题。
-- **异常处理**：在工具执行环节捕获运行时异常，并向 Agent 返回失败状态，同时通过统一异常接口记录异常信息。
-- **统一日志管理**：使用 Python Logging 提供统一日志接口，并通过日志轮转机制管理日志文件。
-- **异常追踪**：记录异常类型、错误信息、Trace ID 和完整 Traceback，帮助定位运行时问题。
-- **运行监控**：记录工具执行耗时、工具调用状态和模型 Token 使用情况。
+- **异常处理**：在工具执行环节捕获运行时异常，并向 Agent 返回失败状态。
 - **参数验证**：在执行工具之前校验模型生成的参数，降低错误调用风险。
-- **自动化测试**：使用 pytest 验证核心功能，减少代码调整带来的回归问题。
+- **可观测性**：通过 Trace ID、结构化日志、执行耗时和 Token Usage 记录 Agent 运行情况。
+- **自动化测试**：使用 pytest 验证核心功能、工具路由和集成流程，减少代码调整带来的回归问题。
+- **容器化部署**：通过 Dockerfile、依赖约束和 Docker Volume 管理运行环境及持久化数据。
 - **Git 版本管理**：通过 Git 和 GitHub 管理项目代码及开发过程。
 
 ## 当前项目限制
@@ -415,6 +520,8 @@ Executor 按步骤执行任务
 - 尚未实现多用户会话隔离。
 - 尚未实现对话历史和 DataFrame 状态的持久化存储。
 - 当前工具集合主要面向 CSV 数据分析，后续可以继续扩展数据库、文件处理和更多数据分析能力。
+- MCP Server 采用独立子进程通信，当前数据状态不跨请求持久化；需要在新的 MCP 请求中重新读取 CSV 文件。
+- LangChain 和 LangGraph 目前作为独立实践模块，不属于主 Agent 默认运行流程。
 
 ## 后续迭代方向
 
